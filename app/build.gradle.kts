@@ -107,6 +107,16 @@ android {
             )
             storePassword = environmentOrGradleValue("ELEMENT_ANDROID_NIGHTLY_STOREPASSWORD", "signing.element.nightly.storePassword")
         }
+        register("hx") {
+            keyAlias = environmentOrGradleValue("HX_ANDROID_KEYID", "signing.hx.keyId")
+            keyPassword = environmentOrGradleValue("HX_ANDROID_KEYPASSWORD", "signing.hx.keyPassword")
+            storeFile = file(
+                environmentOrGradleValue("HX_ANDROID_STOREFILE", "signing.hx.storeFile")
+                    ?.ifBlank { null }
+                    ?: "./signature/hx.keystore"
+            )
+            storePassword = environmentOrGradleValue("HX_ANDROID_STOREPASSWORD", "signing.hx.storePassword")
+        }
     }
 
     val baseAppName = BuildTimeConfig.APPLICATION_NAME
@@ -127,13 +137,15 @@ android {
         }
 
         getByName("release") {
-            resValue("string", "app_name", baseAppName)
+            resValue("string", "app_name", "$baseAppName hx")
             resValue(
                 "string",
                 "login_redirect_scheme",
-                oAuthRedirectSchemeBase,
+                "$oAuthRedirectSchemeBase.hx",
             )
-            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".hx"
+            versionNameSuffix = "-hx"
+            signingConfig = signingConfigs.getByName("hx")
 
             optimization {
                 enable = true
