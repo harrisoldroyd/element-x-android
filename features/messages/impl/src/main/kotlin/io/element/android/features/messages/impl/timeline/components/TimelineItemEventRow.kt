@@ -119,6 +119,7 @@ import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewWithExtraLargeHeight
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.preview.USER_NAME_ALICE
+import io.element.android.libraries.designsystem.hx.LocalHxTimestampAlpha
 import io.element.android.libraries.designsystem.swipe.SwipeableActionsState
 import io.element.android.libraries.designsystem.swipe.rememberSwipeableActionsState
 import io.element.android.libraries.designsystem.text.toPx
@@ -160,7 +161,6 @@ import io.element.android.libraries.ui.utils.text.detect
 import io.element.android.wysiwyg.link.Link
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // The bubble has a negative margin to be placed a bit upper regarding the sender
@@ -276,6 +276,8 @@ fun TimelineItemEventRow(
         if (canReply) {
             val state: SwipeableActionsState = rememberSwipeableActionsState()
             val swipeThresholdPx = 40.dp.toPx()
+            // Swiping left peeks at the timestamp instead of replying.
+            val hxTimestampAlpha: () -> Float = { (-state.offset.floatValue / 120f).coerceIn(0f, 1f) }
             SwipeSensitivity(3f) {
                 Box(
                     Modifier
@@ -285,6 +287,7 @@ fun TimelineItemEventRow(
                     Row(modifier = Modifier.matchParentSize()) {
                         ReplySwipeIndicator({ state.offset.floatValue / 120 })
                     }
+                    CompositionLocalProvider(LocalHxTimestampAlpha provides hxTimestampAlpha) {
                     TimelineItemEventRowContent(
                         selectionData = selectionData,
                         selectionIndicatorOffset = selectionIndicatorOffset,
@@ -307,7 +310,8 @@ fun TimelineItemEventRow(
                                 enabled = !state.isResettingOnRelease && !isSelectionToggle,
                                 onDragStopped = {
                                     coroutineScope.launch {
-                                        if (abs(state.offset.floatValue) > swipeThresholdPx) {
+                                        // Left drag only peeks at the timestamp.
+                                        if (state.offset.floatValue > swipeThresholdPx) {
                                             onSwipeToReply()
                                         }
                                         state.resetOffset()
@@ -318,6 +322,7 @@ fun TimelineItemEventRow(
                         eventSink = eventSink,
                         eventContentView = eventContentView,
                     )
+                    }
                 }
             }
         } else {

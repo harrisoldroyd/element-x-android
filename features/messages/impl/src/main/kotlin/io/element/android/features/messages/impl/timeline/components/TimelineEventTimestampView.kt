@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,7 @@ import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.event.isEdited
 import io.element.android.features.messages.impl.timeline.model.event.isRedacted
 import io.element.android.libraries.core.bool.orFalse
+import io.element.android.libraries.designsystem.hx.LocalHxTimestampAlpha
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Icon
@@ -92,13 +94,16 @@ fun TimelineEventTimestampView(
         PaddingValues(end = TimelineEventTimestampViewDefaults.spacing)
     }
 
+    // Element XX: hidden by default, revealed by a left swipe (see TimelineItemEventRow).
+    val hxTimestampAlpha = LocalHxTimestampAlpha.current
     Row(
         modifier = Modifier
             .padding(padding)
             // For a better click target, make the corners rounded
             .clip(shape)
             .then(clickableModifier)
-            .then(modifier),
+            .then(modifier)
+            .graphicsLayer { alpha = hxTimestampAlpha() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (isMessageEdited) {

@@ -45,6 +45,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenu
 
 /**
  * Fork-local runtime customisation (Element XX).
@@ -119,6 +121,12 @@ object HxCustomisation {
 }
 
 val LocalHxCustomisation = staticCompositionLocalOf { HxCustomisation.Values() }
+
+/**
+ * Alpha multiplier for message timestamps: 0 hides them, 1 shows them.
+ * Element XX drives it from the left-swipe gesture, so it is read in the draw phase.
+ */
+val LocalHxTimestampAlpha = staticCompositionLocalOf<() -> Float> { { 0f } }
 
 /** Blends [other] into this colour; 0 keeps this colour, 1 returns [other]. */
 fun Color.mix(other: Color, fraction: Float): Color = Color(
@@ -197,16 +205,13 @@ fun HxCustomisationSection(modifier: Modifier = Modifier) {
     }
 }
 
-/** Palette offered under every colour row; the hex field stays for anything else. */
-private val HX_PALETTE = listOf(
-    Color(0xFF0DBD8B), // element green
-    Color(0xFF3E8EDE), // blue
-    Color(0xFF9E5BD9), // purple
-    Color(0xFFE05A92), // pink
-    Color(0xFFE0453C), // red
-    Color(0xFFE0761A), // orange
-    Color(0xFF12A5A5), // teal
-    Color(0xFF546E7A), // slate
+/** Swatches offered in the colour picker. */
+private val HX_PALETTE: List<Color> = listOf(
+    Color(0xFF0DBD8B), Color(0xFF2DC26B), Color(0xFF7BC043), Color(0xFFC0CA33), Color(0xFFF6BF26), Color(0xFFF09300),
+    Color(0xFFE8710A), Color(0xFFE0453C), Color(0xFFD01884), Color(0xFFC33DA0), Color(0xFFA142F4), Color(0xFF7B1FA2),
+    Color(0xFF4A6CF7), Color(0xFF3E8EDE), Color(0xFF2196F3), Color(0xFF00ACC1), Color(0xFF009688), Color(0xFF607D8B),
+    Color(0xFF1E293B), Color(0xFF37474F), Color(0xFF546E7A), Color(0xFF78909C), Color(0xFF9E9E9E), Color(0xFFBDBDBD),
+    Color(0xFF5D4037), Color(0xFF8D6E63), Color(0xFFBCAAA4), Color(0xFFFF7043), Color(0xFFFF8A80), Color(0xFFE05A92),
 )
 
 @Composable
@@ -250,6 +255,7 @@ private fun HxBubble(text: String, color: Color, shape: Shape) {
     }
 }
 
+/** Dot opens the picker; choosing a swatch sets the colour and closes it. */
 @Composable
 private fun HxColorRow(
     title: String,
@@ -257,64 +263,89 @@ private fun HxColorRow(
     fallback: Color,
     onPick: (Color?) -> Unit,
 ) {
-    val shown = current ?: fallback
-    var text by remember(current) { mutableStateOf(current?.toHexString() ?: "") }
-    Column(
+    var expanded by remember { mutableStateOf(false) }
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        Box {
             Box(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(shown),
+                    .background(current ?: fallback)
+                    .clickable(onClickLabel = "Choose $title") { expanded = true },
             )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, style = ElementTheme.typography.fontBodyLgRegular)
-                TextField(
-                    value = text,
-                    onValueChange = { input ->
-                        text = input
-                        parseHexColor(input)?.let(onPick)
-                        if (input.isBlank()) onPick(null)
-                    },
-                    singleLine = true,
-                    placeholder = { Text("default") },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                    ),
-                )
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    HX_PALETTE.chunked(6).forEach { line ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            line.forEach { colour ->
+                                HxSwatch(
+                                    color = colour,
+                                    selected = current?.toHexString() == colour.toHexString(),
+                                    onClick = {
+                                        onPick(colour)
+                                        expanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = "Default",
+                        style = ElementTheme.typography.fontBodyMdMedium,
+                        color = ElementTheme.colors.textActionAccent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable {
+                                onPick(null)
+                                expanded = false
+                            }
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                    )
+                    HxHexField(current = current, onPick = onPick)
+                }
             }
-            Text(
-                text = "Default",
-                style = ElementTheme.typography.fontBodyMdMedium,
-                color = ElementTheme.colors.textActionAccent,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { text = ""; onPick(null) }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-            )
         }
-        Row(
-            modifier = Modifier.padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            HX_PALETTE.forEach { colour ->
-                HxSwatch(
-                    color = colour,
-                    selected = current != null && current.toHexString() == colour.toHexString(),
-                    onClick = { onPick(colour) },
-                )
-            }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = ElementTheme.typography.fontBodyLgRegular)
+            Text(
+                text = current?.toHexString() ?: "Default",
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
+            )
         }
     }
+}
+
+/** Kept for values the palette does not carry; applies as soon as the hex is valid. */
+@Composable
+private fun HxHexField(current: Color?, onPick: (Color?) -> Unit) {
+    var text by remember(current) { mutableStateOf(current?.toHexString() ?: "") }
+    TextField(
+        value = text,
+        onValueChange = { input ->
+            text = input
+            parseHexColor(input)?.let(onPick)
+        },
+        singleLine = true,
+        placeholder = { Text("custom #RRGGBB") },
+        modifier = Modifier.width(190.dp),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+        ),
+    )
 }
 
 @Composable
@@ -322,7 +353,7 @@ private fun HxSwatch(color: Color, selected: Boolean, onClick: () -> Unit) {
     val ring = if (selected) Modifier.border(2.dp, ElementTheme.colors.borderAccentPrimary, CircleShape) else Modifier
     Box(
         modifier = Modifier
-            .size(28.dp)
+            .size(30.dp)
             .clip(CircleShape)
             .background(color)
             .then(ring)
