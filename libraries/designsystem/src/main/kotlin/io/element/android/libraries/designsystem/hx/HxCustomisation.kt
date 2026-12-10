@@ -41,6 +41,10 @@ import io.element.android.libraries.designsystem.theme.messageFromOtherBackgroun
 import io.element.android.libraries.designsystem.theme.components.Text
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 
 /**
  * Fork-local runtime customisation (Element XX).
@@ -164,6 +168,14 @@ fun Color.toHexString(): String = String.format("#%06X", 0xFFFFFF and android.gr
 fun HxCustomisationSection(modifier: Modifier = Modifier) {
     val values by HxCustomisation.state.collectAsState()
     PreferenceCategory(modifier = modifier, title = "Element XX") {
+        HxBubblePreview(values = values)
+        PreferenceSlide(
+            title = "Bubble corner radius",
+            summary = "${values.bubbleRadiusDp.toInt()} dp",
+            value = values.bubbleRadiusDp / 24f,
+            onValueChange = { HxCustomisation.setBubbleRadius(it * 24f) },
+            steps = 23,
+        )
         HxColorRow(
             title = "My bubble colour",
             current = values.sentBubble,
@@ -182,12 +194,58 @@ fun HxCustomisationSection(modifier: Modifier = Modifier) {
             fallback = ElementTheme.colors.bgAccentRest,
             onPick = HxCustomisation::setAccent,
         )
-        PreferenceSlide(
-            title = "Bubble corner radius",
-            summary = "${values.bubbleRadiusDp.toInt()} dp",
-            value = values.bubbleRadiusDp / 24f,
-            onValueChange = { HxCustomisation.setBubbleRadius(it * 24f) },
-            steps = 23,
+    }
+}
+
+/** Palette offered under every colour row; the hex field stays for anything else. */
+private val HX_PALETTE = listOf(
+    Color(0xFF0DBD8B), // element green
+    Color(0xFF3E8EDE), // blue
+    Color(0xFF9E5BD9), // purple
+    Color(0xFFE05A92), // pink
+    Color(0xFFE0453C), // red
+    Color(0xFFE0761A), // orange
+    Color(0xFF12A5A5), // teal
+    Color(0xFF546E7A), // slate
+)
+
+@Composable
+private fun HxBubblePreview(values: HxCustomisation.Values) {
+    val sent = values.sentBubble ?: ElementTheme.colors.messageFromMeBackground
+    val received = values.receivedBubble ?: ElementTheme.colors.messageFromOtherBackground
+    val radius = values.bubbleRadiusDp.dp
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        HxBubble(
+            text = "Incoming",
+            color = received,
+            shape = RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = 0.dp, bottomEnd = radius),
+        )
+        Box(modifier = Modifier.weight(1f))
+        HxBubble(
+            text = "Outgoing",
+            color = sent,
+            shape = RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = radius, bottomEnd = 0.dp),
+        )
+    }
+}
+
+@Composable
+private fun HxBubble(text: String, color: Color, shape: Shape) {
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(color)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = text,
+            style = ElementTheme.typography.fontBodyMdRegular,
+            color = ElementTheme.colors.textPrimary,
         )
     }
 }
@@ -201,35 +259,73 @@ private fun HxColorRow(
 ) {
     val shown = current ?: fallback
     var text by remember(current) { mutableStateOf(current?.toHexString() ?: "") }
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(shown),
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = ElementTheme.typography.fontBodyLgRegular)
-            TextField(
-                value = text,
-                onValueChange = { input ->
-                    text = input
-                    parseHexColor(input)?.let(onPick)
-                    if (input.isBlank()) onPick(null)
-                },
-                singleLine = true,
-                placeholder = { Text("default") },
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                ),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(shown),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = ElementTheme.typography.fontBodyLgRegular)
+                TextField(
+                    value = text,
+                    onValueChange = { input ->
+                        text = input
+                        parseHexColor(input)?.let(onPick)
+                        if (input.isBlank()) onPick(null)
+                    },
+                    singleLine = true,
+                    placeholder = { Text("default") },
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                    ),
+                )
+            }
+            Text(
+                text = "Default",
+                style = ElementTheme.typography.fontBodyMdMedium,
+                color = ElementTheme.colors.textActionAccent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { text = ""; onPick(null) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
             )
         }
+        Row(
+            modifier = Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HX_PALETTE.forEach { colour ->
+                HxSwatch(
+                    color = colour,
+                    selected = current != null && current.toHexString() == colour.toHexString(),
+                    onClick = { onPick(colour) },
+                )
+            }
+        }
     }
+}
+
+@Composable
+private fun HxSwatch(color: Color, selected: Boolean, onClick: () -> Unit) {
+    val ring = if (selected) Modifier.border(2.dp, ElementTheme.colors.borderAccentPrimary, CircleShape) else Modifier
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(color)
+            .then(ring)
+            .clickable(onClick = onClick),
+    )
 }

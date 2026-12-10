@@ -45,17 +45,13 @@ class RoomCallStatePresenter(
             }
         }
         val currentCall by currentCallService.currentCall.collectAsState()
-        // Element XX: never offer calls in the DMs with the local agent accounts.
-        val dmPeerId by produceState<String?>(initialValue = null, roomInfo.isDm) {
-            value = if (roomInfo.isDm) {
-                room.getMembers(limit = 2)
-                    .getOrNull()
-                    ?.firstOrNull { it.userId != room.sessionId }
-                    ?.userId
-                    ?.value
-            } else {
-                null
-            }
+        // Element XX: never offer calls in a one-to-one room with the local agent accounts.
+        // Membership, not RoomInfo.isDm: a DM without the account-data flag still has two members.
+        val hxSuppressCalls by produceState(initialValue = false, room.roomId) {
+            value = runCatching {
+                val ids = room.getMembers(limit = 3).getOrNull()?.map { it.userId.value }.orEmpty()
+                ids.size == 2 && ids.any { it in HX_NO_CALL_USER_IDS }
+            }.getOrDefault(false)
         }
         val isUserLocallyInTheCall by remember {
             derivedStateOf {
@@ -65,7 +61,7 @@ class RoomCallStatePresenter(
         val callState by remember {
             derivedStateOf {
                 when {
-                    dmPeerId in HX_NO_CALL_USER_IDS -> RoomCallState.Unavailable
+                    hxSuppressCalls -> RoomCallState.Unavailable
                     isAvailable.not() -> RoomCallState.Unavailable
                     roomInfo.hasRoomCall -> RoomCallState.OnGoing(
                         canJoinCall = canJoinCall,
