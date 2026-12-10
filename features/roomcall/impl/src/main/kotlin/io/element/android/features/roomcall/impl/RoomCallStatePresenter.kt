@@ -45,6 +45,18 @@ class RoomCallStatePresenter(
             }
         }
         val currentCall by currentCallService.currentCall.collectAsState()
+        // Element XX: never offer calls in the DMs with the local agent accounts.
+        val dmPeerId by produceState<String?>(initialValue = null, roomInfo.isDm) {
+            value = if (roomInfo.isDm) {
+                room.getMembers(limit = 2)
+                    .getOrNull()
+                    ?.firstOrNull { it.userId != room.sessionId }
+                    ?.userId
+                    ?.value
+            } else {
+                null
+            }
+        }
         val isUserLocallyInTheCall by remember {
             derivedStateOf {
                 (currentCall as? CurrentCall.RoomCall)?.roomId == room.roomId
@@ -53,6 +65,7 @@ class RoomCallStatePresenter(
         val callState by remember {
             derivedStateOf {
                 when {
+                    dmPeerId in HX_NO_CALL_USER_IDS -> RoomCallState.Unavailable
                     isAvailable.not() -> RoomCallState.Unavailable
                     roomInfo.hasRoomCall -> RoomCallState.OnGoing(
                         canJoinCall = canJoinCall,
@@ -73,6 +86,13 @@ class RoomCallStatePresenter(
         return callState
     }
 }
+
+private val HX_NO_CALL_USER_IDS = setOf(
+    "@cos:op3060.tail0a84e3.ts.net",
+    "@cto:op3060.tail0a84e3.ts.net",
+    "@cmo:op3060.tail0a84e3.ts.net",
+    "@hor:op3060.tail0a84e3.ts.net",
+)
 
 fun CallIntentConsensus.isAudio(): Boolean {
     val intent = when (this) {

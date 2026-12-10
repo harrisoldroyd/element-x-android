@@ -42,6 +42,7 @@ import io.element.android.features.messages.impl.timeline.model.bubble.BubbleSta
 import io.element.android.features.messages.impl.timeline.model.bubble.BubbleStatePreviewParam
 import io.element.android.libraries.core.extensions.to01
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.designsystem.hx.LocalHxCustomisation
 import io.element.android.libraries.designsystem.modifiers.onKeyboardContextMenuAction
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
@@ -55,7 +56,6 @@ import io.element.android.libraries.testtags.testTag
 import io.element.android.libraries.ui.utils.a11y.isTalkbackActive
 import io.element.android.libraries.ui.utils.graphics.drawInLayer
 
-private val BUBBLE_RADIUS = 12.dp
 private val avatarRadius = AvatarSize.TimelineSender.dp / 2
 
 private val MIN_BUBBLE_WIDTH = 80.dp
@@ -71,7 +71,10 @@ fun MessageEventBubble(
     borderColor: Color? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
-    val bubbleShape = remember(state) { MessageEventBubbleDefaults.shape(state.cutTopStart, state.groupPosition, state.isMine) }
+    val customisation = LocalHxCustomisation.current
+    val bubbleShape = remember(state, customisation.bubbleRadiusDp) {
+        MessageEventBubbleDefaults.shape(state.cutTopStart, state.groupPosition, state.isMine, customisation.bubbleRadiusDp)
+    }
     val clickableModifier = if (isTalkbackActive()) {
         Modifier
     } else {
@@ -150,30 +153,31 @@ fun MessageEventBubble(
 }
 
 object MessageEventBubbleDefaults {
-    fun shape(cutTopStart: Boolean, groupPosition: TimelineItemGroupPosition, isMine: Boolean): Shape {
-        val topLeftCorner = if (cutTopStart) 0.dp else BUBBLE_RADIUS
+    fun shape(cutTopStart: Boolean, groupPosition: TimelineItemGroupPosition, isMine: Boolean, radiusDp: Float = 12f): Shape {
+        val radius = radiusDp.dp
+        val topLeftCorner = if (cutTopStart) 0.dp else radius
         return when (groupPosition) {
             TimelineItemGroupPosition.First -> if (isMine) {
-                RoundedCornerShape(BUBBLE_RADIUS, BUBBLE_RADIUS, 0.dp, BUBBLE_RADIUS)
+                RoundedCornerShape(radius, radius, 0.dp, radius)
             } else {
-                RoundedCornerShape(topLeftCorner, BUBBLE_RADIUS, BUBBLE_RADIUS, 0.dp)
+                RoundedCornerShape(topLeftCorner, radius, radius, 0.dp)
             }
             TimelineItemGroupPosition.Middle -> if (isMine) {
-                RoundedCornerShape(BUBBLE_RADIUS, 0.dp, 0.dp, BUBBLE_RADIUS)
+                RoundedCornerShape(radius, 0.dp, 0.dp, radius)
             } else {
-                RoundedCornerShape(0.dp, BUBBLE_RADIUS, BUBBLE_RADIUS, 0.dp)
+                RoundedCornerShape(0.dp, radius, radius, 0.dp)
             }
             TimelineItemGroupPosition.Last -> if (isMine) {
-                RoundedCornerShape(BUBBLE_RADIUS, 0.dp, BUBBLE_RADIUS, BUBBLE_RADIUS)
+                RoundedCornerShape(radius, 0.dp, radius, radius)
             } else {
-                RoundedCornerShape(0.dp, BUBBLE_RADIUS, BUBBLE_RADIUS, BUBBLE_RADIUS)
+                RoundedCornerShape(0.dp, radius, radius, radius)
             }
             TimelineItemGroupPosition.None ->
                 RoundedCornerShape(
                     topLeftCorner,
-                    BUBBLE_RADIUS,
-                    BUBBLE_RADIUS,
-                    BUBBLE_RADIUS
+                    radius,
+                    radius,
+                    radius
                 )
         }
     }
@@ -181,6 +185,10 @@ object MessageEventBubbleDefaults {
     @Composable
     @ReadOnlyComposable
     fun backgroundBubbleColor(isMine: Boolean): Color {
+        val customisation = LocalHxCustomisation.current
+        customisation.let {
+            (if (isMine) it.sentBubble else it.receivedBubble)?.let { custom -> return custom }
+        }
         return if (isMine) {
             ElementTheme.colors.messageFromMeBackground
         } else {

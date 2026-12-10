@@ -137,7 +137,7 @@ android {
         }
 
         getByName("release") {
-            resValue("string", "app_name", "$baseAppName hx")
+            resValue("string", "app_name", baseAppName)
             resValue(
                 "string",
                 "login_redirect_scheme",
