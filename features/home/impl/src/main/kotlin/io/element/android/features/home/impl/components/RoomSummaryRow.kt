@@ -250,7 +250,7 @@ private fun NameAndTimestampRow(
             )
             if (isAgent) {
                 Spacer(modifier = Modifier.width(6.dp))
-                HxAgentBadge(text = "AI")
+                HxAgentBadge(text = "Agent")
             }
         }
         // Timestamp

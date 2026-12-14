@@ -102,7 +102,7 @@ internal fun MessagesViewTopBar(
                     modifier = titleModifier
                 )
                 if (isAgent) {
-                    HxAgentBadge(text = "AI agent")
+                    HxAgentBadge(text = "Agent")
                 }
 
                 val iconModifier = Modifier.size(16.dp)

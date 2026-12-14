@@ -169,6 +169,12 @@ fun SemanticColors.withAccent(accent: Color?): SemanticColors {
         borderAccentSubtle = accent.mix(towards, 0.10f),
         iconAccentPrimary = accent,
         iconAccentTertiary = accent.mix(towards, 0.10f),
+        gradientSubtleStop1 = accent.copy(alpha = gradientSubtleStop1.alpha),
+        gradientSubtleStop2 = accent.copy(alpha = gradientSubtleStop2.alpha),
+        gradientSubtleStop3 = accent.copy(alpha = gradientSubtleStop3.alpha),
+        gradientSubtleStop4 = accent.copy(alpha = gradientSubtleStop4.alpha),
+        gradientSubtleStop5 = accent.copy(alpha = gradientSubtleStop5.alpha),
+        gradientSubtleStop6 = Color.Transparent,
     )
 }
 

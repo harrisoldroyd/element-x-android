@@ -263,13 +263,12 @@ class RoomListPresenter(
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
         }
         LaunchedEffect(roomSummaries) {
-            // Element XX: resolve DM membership for agent detection once per room, bounded and off main.
+            // Element XX: resolve every joined non-space room for agent detection once, bounded and off main.
             val candidates = roomSummaries.dataOrNull().orEmpty()
                 .asSequence()
                 .filter { room ->
                     room.displayType == RoomSummaryDisplayType.ROOM &&
-                        !room.isSpace &&
-                        (room.isDm || room.isDirect || room.heroes.size == 1)
+                        !room.isSpace
                 }
                 .map { room -> room.roomId.value }
                 .filterNot { roomId -> HxAgents.hasCachedResolution(roomId) }

@@ -40,8 +40,8 @@ object HxAgents {
     private const val KEY_MANUAL_NOT_AI = "manual_not_ai_rooms"
     private const val RESOLVED_NOT_AI = ""
 
-    /** Maximum DM rooms to resolve in one room-list startup pass. */
-    const val MAX_STARTUP_RESOLVE_ROOMS = 50
+    /** Maximum rooms to resolve in one room-list startup pass. */
+    const val MAX_STARTUP_RESOLVE_ROOMS = 200
 
     private val lock = Any()
     private var prefs: SharedPreferences? = null
