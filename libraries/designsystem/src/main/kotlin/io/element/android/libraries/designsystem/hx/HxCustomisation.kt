@@ -42,6 +42,7 @@ import io.element.android.libraries.designsystem.theme.messageFromOtherBackgroun
 import io.element.android.libraries.designsystem.theme.components.Text
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.pow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -154,6 +155,24 @@ const val HX_DEFAULT_ACCENT_INT: Int = 0xFF0DBD8B.toInt()
 fun SemanticColors.withAccent(accent: Color?): SemanticColors {
     if (accent == null) return this
     val towards = if (isLight) Color.Black else Color.White
+    val subtleGradientStops = if (isLight) {
+        listOf(
+            accent.copy(alpha = gradientSubtleStop1.alpha),
+            accent.copy(alpha = gradientSubtleStop2.alpha),
+            accent.copy(alpha = gradientSubtleStop3.alpha),
+            accent.copy(alpha = gradientSubtleStop4.alpha),
+            accent.copy(alpha = gradientSubtleStop5.alpha),
+        )
+    } else {
+        // Dark theme tokens are opaque dark shades, so copy their luminance rather than their alpha.
+        listOf(
+            accent.withLuminance(gradientSubtleStop1.relativeLuminance()),
+            accent.withLuminance(gradientSubtleStop2.relativeLuminance()),
+            accent.withLuminance(gradientSubtleStop3.relativeLuminance()),
+            accent.withLuminance(gradientSubtleStop4.relativeLuminance()),
+            accent.withLuminance(gradientSubtleStop5.relativeLuminance()),
+        )
+    }
     return copy(
         bgAccentRest = accent,
         bgAccentPressed = accent.mix(towards, 0.16f),
@@ -169,12 +188,48 @@ fun SemanticColors.withAccent(accent: Color?): SemanticColors {
         borderAccentSubtle = accent.mix(towards, 0.10f),
         iconAccentPrimary = accent,
         iconAccentTertiary = accent.mix(towards, 0.10f),
-        gradientSubtleStop1 = accent.copy(alpha = gradientSubtleStop1.alpha),
-        gradientSubtleStop2 = accent.copy(alpha = gradientSubtleStop2.alpha),
-        gradientSubtleStop3 = accent.copy(alpha = gradientSubtleStop3.alpha),
-        gradientSubtleStop4 = accent.copy(alpha = gradientSubtleStop4.alpha),
-        gradientSubtleStop5 = accent.copy(alpha = gradientSubtleStop5.alpha),
+        gradientSubtleStop1 = subtleGradientStops[0],
+        gradientSubtleStop2 = subtleGradientStops[1],
+        gradientSubtleStop3 = subtleGradientStops[2],
+        gradientSubtleStop4 = subtleGradientStops[3],
+        gradientSubtleStop5 = subtleGradientStops[4],
         gradientSubtleStop6 = Color.Transparent,
+    )
+}
+
+private fun channelToLinear(channel: Float): Double {
+    val value = channel.toDouble()
+    return if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
+}
+
+internal fun Color.relativeLuminance(): Double =
+    0.2126 * channelToLinear(red) + 0.7152 * channelToLinear(green) + 0.0722 * channelToLinear(blue)
+
+/** Scales the RGB channels down to match [target] luminance while preserving hue. Returns an opaque colour. */
+private fun Color.withLuminance(target: Double): Color {
+    if (relativeLuminance() <= target) return copy(alpha = 1f)
+    var low = 0.0
+    var high = 1.0
+    repeat(24) {
+        val scale = (low + high) / 2
+        val candidate = Color(
+            red = (red * scale).toFloat(),
+            green = (green * scale).toFloat(),
+            blue = (blue * scale).toFloat(),
+            alpha = 1f,
+        )
+        if (candidate.relativeLuminance() < target) {
+            low = scale
+        } else {
+            high = scale
+        }
+    }
+    val scale = ((low + high) / 2).toFloat()
+    return Color(
+        red = red * scale,
+        green = green * scale,
+        blue = blue * scale,
+        alpha = 1f,
     )
 }
 
