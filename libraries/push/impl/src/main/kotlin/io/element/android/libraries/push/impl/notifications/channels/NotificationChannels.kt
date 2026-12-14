@@ -25,10 +25,10 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
-import io.element.android.appconfig.NotificationConfig
 import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.runCatchingExceptions
+import io.element.android.libraries.designsystem.hx.HxCustomisation
 import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
@@ -118,7 +118,7 @@ class DefaultNotificationChannels(
             return
         }
 
-        val accentColor = NotificationConfig.NOTIFICATION_ACCENT_COLOR
+        val accentColor = HxCustomisation.accentColorInt()
 
         // Single-snapshot read; keep this path minimal — extra ContentResolver lookups here would
         // risk a cold-start ANR.
@@ -335,7 +335,7 @@ class DefaultNotificationChannels(
     override fun recreateNoisyChannel(sound: NotificationSound, version: Int) {
         if (!supportNotificationChannels()) return
         synchronized(recreateLock) {
-            val accentColor = NotificationConfig.NOTIFICATION_ACCENT_COLOR
+            val accentColor = HxCustomisation.accentColorInt()
             val newChannelId = noisyNotificationChannelId(version)
             val soundUri = resolveNoisySoundUri(sound)
             grantSoundUriToSystem(soundUri)
@@ -352,7 +352,7 @@ class DefaultNotificationChannels(
     override fun recreateRingingCallChannel(sound: NotificationSound, version: Int) {
         if (!supportNotificationChannels()) return
         synchronized(recreateLock) {
-            val accentColor = NotificationConfig.NOTIFICATION_ACCENT_COLOR
+            val accentColor = HxCustomisation.accentColorInt()
             val newChannelId = ringingCallNotificationChannelId(version)
             val soundUri = resolveRingingSoundUri(sound)
             grantSoundUriToSystem(soundUri)

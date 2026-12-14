@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
@@ -91,6 +92,9 @@ object HxCustomisation {
     fun setReceivedBubble(color: Color?) = update { it.copy(receivedBubble = color) }.also { writeColor(KEY_RECEIVED, color) }
     fun setAccent(color: Color?) = update { it.copy(accent = color) }.also { writeColor(KEY_ACCENT, color) }
 
+    /** Accent for non-Composable callers (notifications). Falls back to [HX_DEFAULT_ACCENT_INT]. */
+    fun accentColorInt(): Int = _state.value.accent?.toArgb() ?: HX_DEFAULT_ACCENT_INT
+
     fun setBubbleRadius(dp: Float) {
         val clamped = dp.coerceIn(0f, 24f)
         update { it.copy(bubbleRadiusDp = clamped) }
@@ -136,9 +140,16 @@ fun Color.mix(other: Color, fraction: Float): Color = Color(
     alpha = alpha + (other.alpha - alpha) * fraction,
 )
 
+/** Element's stock accent, used when the user has not picked one. */
+const val HX_DEFAULT_ACCENT_INT: Int = 0xFF0DBD8B.toInt()
+
+
 /**
  * Re-tints every accent-family token to [accent] (Element's green by default).
  * Returns the receiver unchanged when [accent] is null.
+ *
+ * Only the accent family is derived; the *success* family stays green so that a red or
+ * purple accent does not turn "delivered"/"verified" states into warnings.
  */
 fun SemanticColors.withAccent(accent: Color?): SemanticColors {
     if (accent == null) return this
@@ -149,6 +160,11 @@ fun SemanticColors.withAccent(accent: Color?): SemanticColors {
         bgAccentHovered = accent.mix(towards, 0.08f),
         bgAccentSelected = accent.mix(bgCanvasDefault, 0.70f),
         bgAccentSubtle = accent.mix(bgCanvasDefault, 0.88f),
+        // Unread counters and chips: muted accent fill with a high-contrast accent label.
+        bgBadgeAccent = accent.mix(bgCanvasDefault, if (isLight) 0.82f else 0.88f),
+        textBadgeAccent = accent.mix(towards, if (isLight) 0.55f else 0.35f),
+        // Unread timestamps, read markers, highlighted threads, text buttons, field cursors.
+        textActionAccent = accent.mix(towards, 0.10f),
         borderAccentPrimary = accent,
         borderAccentSubtle = accent.mix(towards, 0.10f),
         iconAccentPrimary = accent,

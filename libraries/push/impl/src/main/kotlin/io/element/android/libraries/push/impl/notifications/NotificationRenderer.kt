@@ -11,12 +11,12 @@ package io.element.android.libraries.push.impl.notifications
 import androidx.compose.ui.graphics.toArgb
 import coil3.ImageLoader
 import dev.zacsweers.metro.Inject
-import io.element.android.appconfig.NotificationConfig
 import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.core.log.logger.LoggerTag
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.push.api.notifications.NotificationIdProvider
 import io.element.android.libraries.push.impl.notifications.factories.NotificationAccountParams
+import io.element.android.libraries.designsystem.hx.HxCustomisation
 import io.element.android.libraries.push.impl.notifications.factories.NotificationCreator
 import io.element.android.libraries.push.impl.notifications.model.FallbackNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.InviteNotifiableEvent
@@ -48,7 +48,7 @@ class NotificationRenderer(
         imageLoader: ImageLoader,
     ) {
         val color = enterpriseService.brandColorsFlow(currentUser.userId).first()?.toArgb()
-            ?: NotificationConfig.NOTIFICATION_ACCENT_COLOR
+            ?: HxCustomisation.accentColorInt()
         val numberOfAccounts = sessionStore.numberOfSessions()
         val notificationAccountParams = NotificationAccountParams(
             user = currentUser,
