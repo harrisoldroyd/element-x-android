@@ -44,6 +44,7 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.components.avatar.anAvatarData
 import io.element.android.libraries.designsystem.components.button.BackButton
+import io.element.android.libraries.designsystem.hx.HxAgentBadge
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.preview.ROOM_NAME
@@ -72,6 +73,7 @@ internal fun MessagesViewTopBar(
     onRoomDetailsClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isAgent: Boolean = false,
     menuActions: @Composable RowScope.() -> Unit,
 ) {
     TopAppBar(
@@ -99,6 +101,9 @@ internal fun MessagesViewTopBar(
                     dmUserStatus = dmUserStatus,
                     modifier = titleModifier
                 )
+                if (isAgent) {
+                    HxAgentBadge(text = "AI agent")
+                }
 
                 val iconModifier = Modifier.size(16.dp)
 

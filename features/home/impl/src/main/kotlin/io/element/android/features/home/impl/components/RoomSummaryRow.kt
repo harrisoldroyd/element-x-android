@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +53,8 @@ import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAto
 import io.element.android.libraries.designsystem.atomic.molecules.InviteButtonsRowMolecule
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
+import io.element.android.libraries.designsystem.hx.HxAgentBadge
+import io.element.android.libraries.designsystem.hx.HxAgents
 import io.element.android.libraries.designsystem.modifiers.onKeyboardContextMenuAction
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
@@ -81,6 +85,7 @@ internal fun RoomSummaryRow(
     showAllActivity: Boolean = false,
     eventSink: (RoomListEvent) -> Unit,
 ) {
+    val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
     Box(modifier = modifier) {
         when (room.displayType) {
             RoomSummaryDisplayType.PLACEHOLDER -> {
@@ -129,6 +134,7 @@ internal fun RoomSummaryRow(
                         timestamp = room.timestamp,
                         isHighlighted = room.isHighlighted,
                         dmUserStatus = room.dmUserStatus,
+                        isAgent = room.roomId.value in hxAgentRoomIds,
                     )
                     MessagePreviewAndIndicatorRow(room = room, showUnreadCount = showUnreadCount, showAllActivity = showAllActivity)
                 }
@@ -222,21 +228,31 @@ private fun NameAndTimestampRow(
     timestamp: String?,
     isHighlighted: Boolean,
     dmUserStatus: DisplayedStatus?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isAgent: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = spacedBy(16.dp)
     ) {
         val displayName = name?.toSafeLength(ellipsize = true) ?: stringResource(id = CommonStrings.common_no_room_name)
-        DisplayNameWithStatus(
-            name = displayName,
-            status = dmUserStatus,
+        Row(
             modifier = Modifier.weight(1f),
-            style = ElementTheme.typography.fontBodyLgMedium,
-            nameColor = ElementTheme.colors.roomListRoomName,
-            nameFontStyle = FontStyle.Italic.takeIf { name == null },
-        )
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DisplayNameWithStatus(
+                name = displayName,
+                status = dmUserStatus,
+                modifier = Modifier.weight(1f, fill = false),
+                style = ElementTheme.typography.fontBodyLgMedium,
+                nameColor = ElementTheme.colors.roomListRoomName,
+                nameFontStyle = FontStyle.Italic.takeIf { name == null },
+            )
+            if (isAgent) {
+                Spacer(modifier = Modifier.width(6.dp))
+                HxAgentBadge(text = "AI")
+            }
+        }
         // Timestamp
         Text(
             text = timestamp.orEmpty(),

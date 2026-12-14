@@ -30,6 +30,7 @@ import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
+import io.element.android.features.home.impl.model.RoomSummaryDisplayType
 import io.element.android.features.home.impl.search.GlobalSearchState
 import io.element.android.features.home.impl.search.RoomListSearchEvent
 import io.element.android.features.home.impl.search.RoomListSearchState
@@ -45,6 +46,7 @@ import io.element.android.features.leaveroom.api.LeaveRoomState
 import io.element.android.features.preferences.impl.tasks.MarkRoomAsRead
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.designsystem.hx.HxAgents
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.api.ShowAllActivityInRoomListFeature
@@ -63,6 +65,7 @@ import io.element.android.services.analyticsproviders.api.trackers.captureIntera
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
@@ -72,6 +75,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Inject
 class RoomListPresenter(
@@ -257,6 +261,38 @@ class RoomListPresenter(
     ): RoomListContentState {
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
+        }
+        LaunchedEffect(roomSummaries) {
+            // Element XX: resolve DM membership for agent detection once per room, bounded and off main.
+            val candidates = roomSummaries.dataOrNull().orEmpty()
+                .asSequence()
+                .filter { room ->
+                    room.displayType == RoomSummaryDisplayType.ROOM &&
+                        !room.isSpace &&
+                        (room.isDm || room.isDirect || room.heroes.size == 1)
+                }
+                .map { room -> room.roomId.value }
+                .filterNot { roomId -> HxAgents.hasCachedResolution(roomId) }
+                .distinct()
+                .take(HxAgents.MAX_STARTUP_RESOLVE_ROOMS)
+                .toList()
+            if (candidates.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    candidates.forEach { roomId ->
+                        val memberIds = runCatching {
+                            client.getRoom(RoomId(roomId))?.use { room ->
+                                room.getMembers(limit = 3).getOrNull()?.map { it.userId.value }
+                            }
+                        }.getOrNull()
+                        if (memberIds != null) {
+                            HxAgents.recordResolution(
+                                roomId = roomId,
+                                agentUserId = HxAgents.detectAgentUserId(memberIds, client.sessionId.value),
+                            )
+                        }
+                    }
+                }
+            }
         }
         val loadingState by roomListDataSource.loadingState.collectAsState()
         val showEmpty by remember {

@@ -20,6 +20,7 @@ import io.element.android.features.call.api.CurrentCallService
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.designsystem.hx.HxAgents
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.CallIntentConsensus
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -50,7 +51,7 @@ class RoomCallStatePresenter(
         val hxSuppressCalls by produceState(initialValue = false, room.roomId) {
             value = runCatching {
                 val ids = room.getMembers(limit = 3).getOrNull()?.map { it.userId.value }.orEmpty()
-                ids.size == 2 && ids.any { it in HX_NO_CALL_USER_IDS }
+                HxAgents.detectAgentUserId(ids, room.sessionId.value) != null
             }.getOrDefault(false)
         }
         val isUserLocallyInTheCall by remember {
@@ -82,13 +83,6 @@ class RoomCallStatePresenter(
         return callState
     }
 }
-
-private val HX_NO_CALL_USER_IDS = setOf(
-    "@cos:op3060.tail0a84e3.ts.net",
-    "@cto:op3060.tail0a84e3.ts.net",
-    "@cmo:op3060.tail0a84e3.ts.net",
-    "@hor:op3060.tail0a84e3.ts.net",
-)
 
 fun CallIntentConsensus.isAudio(): Boolean {
     val intent = when (this) {

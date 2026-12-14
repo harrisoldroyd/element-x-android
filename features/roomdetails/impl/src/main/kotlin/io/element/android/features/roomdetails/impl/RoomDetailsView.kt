@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,7 @@ import io.element.android.libraries.designsystem.components.button.MainActionBut
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.components.preferences.PreferenceCategory
 import io.element.android.libraries.designsystem.components.preferences.PreferenceSwitch
+import io.element.android.libraries.designsystem.hx.HxAgents
 import io.element.android.libraries.designsystem.modifiers.niceClickable
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.ElementPreviewDark
@@ -125,6 +127,7 @@ fun RoomDetailsView(
     leaveRoomView: @Composable () -> Unit,
 ) {
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
+    val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -302,6 +305,11 @@ fun RoomDetailsView(
                     onFavoriteChanges = {
                         state.eventSink(RoomDetailsEvent.SetFavorite(it))
                     }
+                )
+                PreferenceSwitch(
+                    title = "AI agent",
+                    isChecked = state.roomId.value in hxAgentRoomIds,
+                    onCheckedChange = { HxAgents.setManualAgent(state.roomId.value, it) },
                 )
                 if (state.canShowSecurityAndPrivacy && state.roomType is RoomDetailsType.Room) {
                     SecurityAndPrivacyItem(
