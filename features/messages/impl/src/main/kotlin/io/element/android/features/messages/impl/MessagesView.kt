@@ -89,6 +89,7 @@ import io.element.android.features.messages.impl.timeline.SelectionAction
 import io.element.android.features.messages.impl.timeline.SelectionState
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.TimelineView
+import io.element.android.features.messages.impl.typing.AgentWorkingBanner
 import io.element.android.features.messages.impl.timeline.aGroupedEvents
 import io.element.android.features.messages.impl.timeline.aTimelineItemDaySeparator
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
@@ -602,6 +603,7 @@ private fun MessagesViewContent(
     modifier: Modifier = Modifier,
     knockRequestsBannerView: @Composable () -> Unit,
 ) {
+    val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -664,6 +666,10 @@ private fun MessagesViewContent(
                 Column(
                     modifier = Modifier.onSizeChanged { topBannersHeightDp = with(density) { it.height.toDp() } },
                 ) {
+                    AgentWorkingBanner(
+                        typingMembers = state.timelineState.timelineRoomInfo.typingNotificationState.typingMembers,
+                        isAgentRoom = state.roomId.value in hxAgentRoomIds,
+                    )
                     AnimatedVisibility(
                         visible = state.showPinnedMessagesBanner && scrollBehavior.isVisible,
                         enter = expandVertically(),

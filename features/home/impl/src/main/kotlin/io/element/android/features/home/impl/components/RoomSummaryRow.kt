@@ -55,6 +55,7 @@ import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.hx.HxAgentBadge
 import io.element.android.libraries.designsystem.hx.HxAgents
+import io.element.android.libraries.designsystem.hx.HxPins
 import io.element.android.libraries.designsystem.modifiers.onKeyboardContextMenuAction
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
@@ -86,6 +87,7 @@ internal fun RoomSummaryRow(
     eventSink: (RoomListEvent) -> Unit,
 ) {
     val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+    val hxPinnedRoomIds by HxPins.pinnedRoomIds.collectAsState()
     Box(modifier = modifier) {
         when (room.displayType) {
             RoomSummaryDisplayType.PLACEHOLDER -> {
@@ -135,6 +137,7 @@ internal fun RoomSummaryRow(
                         isHighlighted = room.isHighlighted,
                         dmUserStatus = room.dmUserStatus,
                         isAgent = room.roomId.value in hxAgentRoomIds,
+                        isPinned = room.roomId.value in hxPinnedRoomIds,
                     )
                     MessagePreviewAndIndicatorRow(room = room, showUnreadCount = showUnreadCount, showAllActivity = showAllActivity)
                 }
@@ -230,6 +233,7 @@ private fun NameAndTimestampRow(
     dmUserStatus: DisplayedStatus?,
     modifier: Modifier = Modifier,
     isAgent: Boolean = false,
+    isPinned: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -248,6 +252,15 @@ private fun NameAndTimestampRow(
                 nameColor = ElementTheme.colors.roomListRoomName,
                 nameFontStyle = FontStyle.Italic.takeIf { name == null },
             )
+            if (isPinned) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    imageVector = CompoundIcons.PinSolid(),
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = ElementTheme.colors.iconTertiary,
+                )
+            }
             if (isAgent) {
                 Spacer(modifier = Modifier.width(6.dp))
                 HxAgentBadge(text = "Agent")

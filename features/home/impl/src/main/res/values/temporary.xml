@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Element XX: local chat pinning -->
+    <string name="screen_roomlist_pin">Pin chat</string>
+    <string name="screen_roomlist_unpin">Unpin chat</string>
+</resources>

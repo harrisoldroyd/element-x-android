@@ -47,6 +47,7 @@ import io.element.android.features.preferences.impl.tasks.MarkRoomAsRead
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.hx.HxAgents
+import io.element.android.libraries.designsystem.hx.HxPins
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.api.ShowAllActivityInRoomListFeature
@@ -163,6 +164,7 @@ class RoomListPresenter(
                     leaveRoomState.eventSink(LeaveRoomEvent.LeaveRoom(event.roomId, needsConfirmation = event.needsConfirmation))
                 }
                 is RoomListEvent.SetRoomIsFavorite -> coroutineScope.setRoomIsFavorite(event.roomId, event.isFavorite)
+                is RoomListEvent.SetRoomPinned -> HxPins.setPinned(event.roomId.value, event.isPinned)
                 is RoomListEvent.MarkAsRead -> coroutineScope.markAsRead(event.roomId)
                 is RoomListEvent.MarkAsUnread -> coroutineScope.markAsUnread(event.roomId)
                 is RoomListEvent.AcceptInvite -> {
@@ -262,6 +264,8 @@ class RoomListPresenter(
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
         }
+        // Element XX: locally pinned rooms sort above everything else, keeping their relative order.
+        val pinnedRoomIds by HxPins.pinnedRoomIds.collectAsState()
         LaunchedEffect(roomSummaries) {
             // Element XX: resolve every joined non-space room for agent detection once, bounded and off main.
             val candidates = roomSummaries.dataOrNull().orEmpty()
@@ -321,7 +325,9 @@ class RoomListPresenter(
                     showUnreadCount = showUnreadCount,
                     fullScreenIntentPermissionsState = fullScreenIntentPermissionsPresenter.present(),
                     batteryOptimizationState = batteryOptimizationPresenter.present(),
-                    summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList(),
+                    summaries = roomSummaries.dataOrNull().orEmpty()
+                        .sortedBy { room -> room.roomId.value !in pinnedRoomIds }
+                        .toImmutableList(),
                     showAllActivity = showAllActivity,
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
                 )
@@ -337,6 +343,7 @@ class RoomListPresenter(
             isDm = event.roomSummary.isDm,
             isFavorite = event.roomSummary.isFavorite,
             hasNewContent = event.roomSummary.hasNewContent,
+            isPinned = HxPins.isPinned(event.roomSummary.roomId.value),
         )
         contextMenuState.value = initialState
 
@@ -349,9 +356,13 @@ class RoomListPresenter(
                 .map { it.isFavorite }
                 .distinctUntilChanged()
 
-            isFavoriteFlow
-                .onEach { isFavorite ->
-                    contextMenuState.value = initialState.copy(isFavorite = isFavorite)
+            val isPinnedFlow = HxPins.pinnedRoomIds
+                .map { pinned -> event.roomSummary.roomId.value in pinned }
+                .distinctUntilChanged()
+
+            combine(isFavoriteFlow, isPinnedFlow) { isFavorite, isPinned -> isFavorite to isPinned }
+                .onEach { (isFavorite, isPinned) ->
+                    contextMenuState.value = initialState.copy(isFavorite = isFavorite, isPinned = isPinned)
                 }
                 .flatMapLatest { isShowingContextMenuFlow }
                 .takeWhile { isShowingContextMenu -> isShowingContextMenu }

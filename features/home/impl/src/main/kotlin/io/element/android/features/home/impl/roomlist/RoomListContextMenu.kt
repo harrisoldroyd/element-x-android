@@ -68,6 +68,9 @@ fun RoomListContextMenu(
             onFavoriteChange = { isFavorite ->
                 eventSink(RoomListEvent.SetRoomIsFavorite(contextMenu.roomId, isFavorite))
             },
+            onPinChange = { isPinned ->
+                eventSink(RoomListEvent.SetRoomPinned(contextMenu.roomId, isPinned))
+            },
             onReportRoomClick = {
                 eventSink(RoomListEvent.HideContextMenu)
                 onReportRoomClick(contextMenu.roomId)
@@ -83,6 +86,7 @@ private fun RoomListModalBottomSheetContent(
     onRoomSettingsClick: () -> Unit,
     onLeaveRoomClick: () -> Unit,
     onFavoriteChange: (isFavorite: Boolean) -> Unit,
+    onPinChange: (isPinned: Boolean) -> Unit,
     onRoomMarkReadClick: () -> Unit,
     onRoomMarkUnreadClick: () -> Unit,
     onReportRoomClick: () -> Unit,
@@ -150,6 +154,28 @@ private fun RoomListModalBottomSheetContent(
             ),
             onClick = {
                 onFavoriteChange(!contextMenu.isFavorite)
+            },
+        )
+        // Element XX: local pinning, orders the chat at the top of the room list on this device.
+        ListItem(
+            content = {
+                Text(
+                    text = stringResource(
+                        id = if (contextMenu.isPinned) R.string.screen_roomlist_unpin else R.string.screen_roomlist_pin
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            leadingContent = ListItemContent.Icon(
+                iconSource = IconSource.Vector(
+                    if (contextMenu.isPinned) CompoundIcons.PinSolid() else CompoundIcons.Pin(),
+                )
+            ),
+            trailingContent = ListItemContent.Switch(
+                checked = contextMenu.isPinned,
+            ),
+            onClick = {
+                onPinChange(!contextMenu.isPinned)
             },
         )
         ListItem(
