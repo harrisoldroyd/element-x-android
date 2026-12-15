@@ -48,6 +48,7 @@ import io.element.android.libraries.designsystem.hx.HxAgentBadge
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.preview.ROOM_NAME
+import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
@@ -74,6 +75,7 @@ internal fun MessagesViewTopBar(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     isAgent: Boolean = false,
+    isWorking: Boolean = false,
     menuActions: @Composable RowScope.() -> Unit,
 ) {
     TopAppBar(
@@ -103,6 +105,15 @@ internal fun MessagesViewTopBar(
                 )
                 if (isAgent) {
                     HxAgentBadge(text = "Agent")
+                    if (isWorking) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .padding(start = 2.dp)
+                                .size(16.dp),
+                            color = ElementTheme.colors.iconAccentPrimary,
+                            strokeWidth = 2.dp,
+                        )
+                    }
                 }
 
                 val iconModifier = Modifier.size(16.dp)
