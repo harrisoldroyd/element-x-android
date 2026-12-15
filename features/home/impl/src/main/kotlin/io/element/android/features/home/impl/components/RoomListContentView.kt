@@ -303,6 +303,7 @@ private fun RoomsViewList(
                     state.seenRoomInvites.contains(room.roomId),
                 showUnreadCount = state.showUnreadCount,
                 showAllActivity = state.showAllActivity,
+                isAgentWorking = room.roomId.value in state.workingAgentRoomIds,
                 onClick = onRoomClick,
                 eventSink = eventSink,
             )

@@ -232,6 +232,12 @@ interface MatrixClient {
     suspend fun getProfile(userId: UserId): Result<MatrixUser>
 
     /**
+     * Fetches a custom profile field (`GET /_matrix/client/v3/profile/{userId}/{key}`).
+     * Returns the raw JSON response body, or `null` when the field is not set (HTTP 404).
+     */
+    suspend fun getProfileField(userId: UserId, key: String): Result<String?>
+
+    /**
      * Searches the homeserver's user directory.
      *
      * @param searchTerm the text to look for in user ids and display names.

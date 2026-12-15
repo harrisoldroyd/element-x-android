@@ -226,6 +226,16 @@ class FakeMatrixClient(
         return getProfileResults[userId] ?: Result.failure(IllegalStateException("No profile found for $userId"))
     }
 
+    private val getProfileFieldResults = mutableMapOf<Pair<UserId, String>, Result<String?>>()
+
+    override suspend fun getProfileField(userId: UserId, key: String): Result<String?> {
+        return getProfileFieldResults[userId to key] ?: Result.success(null)
+    }
+
+    fun givenGetProfileFieldResult(userId: UserId, key: String, result: Result<String?>) {
+        getProfileFieldResults[userId to key] = result
+    }
+
     override suspend fun searchUsers(searchTerm: String, limit: Long): Result<MatrixSearchUserResults> {
         return searchUserResults[searchTerm] ?: Result.failure(IllegalStateException("No response defined for $searchTerm"))
     }

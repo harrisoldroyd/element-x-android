@@ -558,6 +558,33 @@ class RustMatrixClient(
         }
     }
 
+    override suspend fun getProfileField(userId: UserId, key: String): Result<String?> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            val accessToken = innerClient.session().accessToken.ifBlank {
+                sessionStore.getSession(sessionId.value)?.accessToken.orEmpty()
+            }
+            require(accessToken.isNotBlank()) { "No access token available" }
+            val encodedUser = java.net.URLEncoder.encode(userId.value, Charsets.UTF_8.name()).replace("+", "%20")
+            val encodedKey = java.net.URLEncoder.encode(key, Charsets.UTF_8.name()).replace("+", "%20")
+            val url = java.net.URL("${homeserverUrl.trimEnd('/')}/_matrix/client/v3/profile/$encodedUser/$encodedKey")
+            val connection = url.openConnection() as java.net.HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 15_000
+            connection.setRequestProperty("Authorization", "Bearer $accessToken")
+            connection.setRequestProperty("Accept", "application/json")
+            try {
+                when (val status = connection.responseCode) {
+                    java.net.HttpURLConnection.HTTP_NOT_FOUND -> null
+                    in 200..299 -> connection.inputStream.bufferedReader().use { it.readText() }
+                    else -> error("Profile field request failed with HTTP $status")
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
     override suspend fun getUserProfile(): Result<MatrixUser> = getProfile(sessionId)
         .onSuccess { matrixUser ->
             // Also update our session storage

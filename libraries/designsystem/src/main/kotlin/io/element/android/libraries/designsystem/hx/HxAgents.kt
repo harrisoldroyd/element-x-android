@@ -36,9 +36,15 @@ val HX_AGENT_USER_IDS = setOf(
 object HxAgents {
     private const val PREFS_NAME = "element_xx_agents"
     private const val KEY_DETECTED_PREFIX = "detected_"
+    private const val KEY_DETECTED_AT_PREFIX = "checked_"
+    private const val KEY_CACHE_VERSION = "detection_cache_version"
     private const val KEY_MANUAL_AI = "manual_ai_rooms"
     private const val KEY_MANUAL_NOT_AI = "manual_not_ai_rooms"
     private const val RESOLVED_NOT_AI = ""
+    private const val CACHE_VERSION = 2
+
+    const val AGENT_PROFILE_FIELD = "io.harris.agent"
+    internal const val NEGATIVE_CACHE_TTL_MS = 24L * 60 * 60 * 1000
 
     /** Maximum rooms to resolve in one room-list startup pass. */
     const val MAX_STARTUP_RESOLVE_ROOMS = 200
@@ -46,6 +52,7 @@ object HxAgents {
     private val lock = Any()
     private var prefs: SharedPreferences? = null
     private val detected = mutableMapOf<String, String?>()
+    private val detectedAt = mutableMapOf<String, Long>()
     private val manualAi = mutableSetOf<String>()
     private val manualNotAi = mutableSetOf<String>()
     private val _agentRoomIds = MutableStateFlow<Set<String>>(emptySet())
@@ -56,11 +63,26 @@ object HxAgents {
             if (prefs != null) return
             val p = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             prefs = p
+            // Version bump: old caches (including negative results for rooms that were untagged
+            // before profile-field detection existed) are discarded once and re-resolved.
+            if (p.getInt(KEY_CACHE_VERSION, 1) != CACHE_VERSION) {
+                val editor = p.edit()
+                p.all.keys
+                    .filter { it.startsWith(KEY_DETECTED_PREFIX) || it.startsWith(KEY_DETECTED_AT_PREFIX) }
+                    .forEach { editor.remove(it) }
+                editor.putInt(KEY_CACHE_VERSION, CACHE_VERSION).commit()
+            }
             detected.clear()
+            detectedAt.clear()
             p.all.forEach { (key, value) ->
-                if (key.startsWith(KEY_DETECTED_PREFIX) && value is String) {
-                    val roomId = key.removePrefix(KEY_DETECTED_PREFIX)
-                    detected[roomId] = value.ifEmpty { null }
+                when {
+                    key.startsWith(KEY_DETECTED_PREFIX) && value is String -> {
+                        val roomId = key.removePrefix(KEY_DETECTED_PREFIX)
+                        detected[roomId] = value.ifEmpty { null }
+                    }
+                    key.startsWith(KEY_DETECTED_AT_PREFIX) && value is Long -> {
+                        detectedAt[key.removePrefix(KEY_DETECTED_AT_PREFIX)] = value
+                    }
                 }
             }
             manualAi.clear()
@@ -74,24 +96,52 @@ object HxAgents {
     fun isAgentRoom(roomId: String): Boolean = roomId in _agentRoomIds.value
 
     fun hasCachedResolution(roomId: String): Boolean = synchronized(lock) {
-        detected.containsKey(roomId)
+        if (!detected.containsKey(roomId)) return@synchronized false
+        isCacheFresh(
+            agentUserId = detected[roomId],
+            checkedAt = detectedAt[roomId],
+            now = System.currentTimeMillis(),
+        )
+    }
+
+    /** Returns the other member's ID when the room has exactly two members. */
+    fun otherMemberUserId(memberIds: List<String>, selfUserId: String): String? {
+        if (memberIds.size != 2) return null
+        return memberIds.singleOrNull { it != selfUserId }
     }
 
     /** Returns the other member's ID when the room has exactly two members and it is an agent. */
     fun detectAgentUserId(memberIds: List<String>, selfUserId: String): String? {
-        if (memberIds.size != 2) return null
-        val other = memberIds.singleOrNull { it != selfUserId } ?: return null
+        val other = otherMemberUserId(memberIds, selfUserId) ?: return null
         return other.takeIf { it in HX_AGENT_USER_IDS }
+    }
+
+    /** A successful GET of the custom profile field returns a non-empty JSON object. */
+    fun hasAgentProfileField(rawFieldValue: String?): Boolean {
+        if (rawFieldValue.isNullOrBlank()) return false
+        return !rawFieldValue.replace(" ", "").contains("\"$AGENT_PROFILE_FIELD\":null")
+    }
+
+    internal fun isCacheFresh(agentUserId: String?, checkedAt: Long?, now: Long): Boolean {
+        if (agentUserId != null) return true
+        if (checkedAt == null) return false
+        val age = now - checkedAt
+        return age in 0 until NEGATIVE_CACHE_TTL_MS
     }
 
     fun recordResolution(roomId: String, agentUserId: String?) {
         synchronized(lock) {
-            if (detected.containsKey(roomId) && detected[roomId] == agentUserId) return
+            val previous = detected[roomId]
+            val now = System.currentTimeMillis()
             detected[roomId] = agentUserId
+            detectedAt[roomId] = now
             prefs?.edit()
                 ?.putString(KEY_DETECTED_PREFIX + roomId, agentUserId ?: RESOLVED_NOT_AI)
+                ?.putLong(KEY_DETECTED_AT_PREFIX + roomId, now)
                 ?.apply()
-            publishLocked()
+            if (previous != agentUserId) {
+                publishLocked()
+            }
         }
     }
 

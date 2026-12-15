@@ -47,6 +47,7 @@ import io.element.android.features.leaveroom.api.LeaveRoomState
 import io.element.android.features.preferences.impl.tasks.MarkRoomAsRead
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.designsystem.hx.HX_AGENT_USER_IDS
 import io.element.android.libraries.designsystem.hx.HxAgents
 import io.element.android.libraries.designsystem.hx.HxPins
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -55,6 +56,7 @@ import io.element.android.libraries.featureflag.api.ShowAllActivityInRoomListFea
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsState
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
@@ -66,9 +68,11 @@ import io.element.android.services.analytics.api.watchers.AnalyticsColdStartWatc
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -273,6 +277,8 @@ class RoomListPresenter(
         // Element XX: locally pinned rooms form a fixed top block in pin order; unpinned rooms keep
         // their activity order, and activity changes must not move a pinned room.
         val pinnedRoomIdsOrdered by HxPins.pinnedRoomIdsOrdered.collectAsState()
+        val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+        val workingAgentRoomIds = rememberWorkingAgentRoomIds(hxAgentRoomIds)
         LaunchedEffect(roomSummaries) {
             // Element XX: resolve every joined non-space room for agent detection once, bounded and off main.
             val candidates = roomSummaries.dataOrNull().orEmpty()
@@ -295,10 +301,7 @@ class RoomListPresenter(
                             }
                         }.getOrNull()
                         if (memberIds != null) {
-                            HxAgents.recordResolution(
-                                roomId = roomId,
-                                agentUserId = HxAgents.detectAgentUserId(memberIds, client.sessionId.value),
-                            )
+                            resolveAgentRoom(roomId = roomId, memberIds = memberIds)
                         }
                     }
                 }
@@ -337,9 +340,60 @@ class RoomListPresenter(
                         .toImmutableList(),
                     showAllActivity = showAllActivity,
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
+                    workingAgentRoomIds = workingAgentRoomIds.toImmutableSet(),
                 )
             }
         }
+    }
+
+    private suspend fun resolveAgentRoom(roomId: String, memberIds: List<String>) {
+        val other = HxAgents.otherMemberUserId(memberIds, client.sessionId.value)
+        if (other == null) {
+            HxAgents.recordResolution(roomId, null)
+            return
+        }
+        if (other in HX_AGENT_USER_IDS) {
+            HxAgents.recordResolution(roomId, other)
+            return
+        }
+        // The Rust getProfile mapping does not expose custom profile fields, so fetch the marker
+        // endpoint directly. A failure is not cached, leaving the room due for a later retry.
+        client.getProfileField(UserId(other), HxAgents.AGENT_PROFILE_FIELD).onSuccess { rawFieldValue ->
+            HxAgents.recordResolution(
+                roomId = roomId,
+                agentUserId = other.takeIf { HxAgents.hasAgentProfileField(rawFieldValue) },
+            )
+        }
+    }
+
+    @Composable
+    private fun rememberWorkingAgentRoomIds(agentRoomIds: Set<String>): Set<String> {
+        val workingRoomIds by produceState(initialValue = emptySet<String>(), agentRoomIds) {
+            value = emptySet()
+            if (agentRoomIds.isEmpty()) return@produceState
+            coroutineScope {
+                agentRoomIds.forEach { roomId ->
+                    launch {
+                        try {
+                            val room = client.getJoinedRoom(RoomId(roomId)) ?: return@launch
+                            room.use { joinedRoom ->
+                                joinedRoom.roomTypingMembersFlow
+                                    .map { typingMembers -> typingMembers.isNotEmpty() }
+                                    .distinctUntilChanged()
+                                    .collect { isTyping ->
+                                        value = if (isTyping) value + roomId else value - roomId
+                                    }
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                            // A transient failure to observe one room must not hide the list.
+                        }
+                    }
+                }
+            }
+        }
+        return workingRoomIds
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

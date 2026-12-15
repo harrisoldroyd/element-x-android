@@ -59,6 +59,7 @@ import io.element.android.libraries.designsystem.hx.HxPins
 import io.element.android.libraries.designsystem.modifiers.onKeyboardContextMenuAction
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.roomListRoomMessage
@@ -84,6 +85,7 @@ internal fun RoomSummaryRow(
     modifier: Modifier = Modifier,
     showUnreadCount: Boolean = false,
     showAllActivity: Boolean = false,
+    isAgentWorking: Boolean = false,
     eventSink: (RoomListEvent) -> Unit,
 ) {
     val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
@@ -138,6 +140,7 @@ internal fun RoomSummaryRow(
                         dmUserStatus = room.dmUserStatus,
                         isAgent = room.roomId.value in hxAgentRoomIds,
                         isPinned = room.roomId.value in hxPinnedRoomIds,
+                        isWorking = isAgentWorking,
                     )
                     MessagePreviewAndIndicatorRow(room = room, showUnreadCount = showUnreadCount, showAllActivity = showAllActivity)
                 }
@@ -234,6 +237,7 @@ private fun NameAndTimestampRow(
     modifier: Modifier = Modifier,
     isAgent: Boolean = false,
     isPinned: Boolean = false,
+    isWorking: Boolean = false,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -264,6 +268,15 @@ private fun NameAndTimestampRow(
             if (isAgent) {
                 Spacer(modifier = Modifier.width(6.dp))
                 HxAgentBadge(text = "Agent")
+                if (isWorking) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .padding(start = 2.dp)
+                            .size(16.dp),
+                        color = ElementTheme.colors.iconAccentPrimary,
+                        strokeWidth = 2.dp,
+                    )
+                }
             }
         }
         // Timestamp
