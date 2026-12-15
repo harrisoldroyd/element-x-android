@@ -30,6 +30,7 @@ import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
+import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.model.RoomSummaryDisplayType
 import io.element.android.features.home.impl.search.GlobalSearchState
 import io.element.android.features.home.impl.search.RoomListSearchEvent
@@ -262,10 +263,16 @@ class RoomListPresenter(
         showAllActivity: Boolean,
     ): RoomListContentState {
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
-            roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
+            roomListDataSource.roomSummariesFlow.collect { summaries ->
+                // Element XX: migrate legacy unordered pins against the room-list display order
+                // before the first list is rendered, so an upgrade does not reshuffle anything.
+                HxPins.ensureOrder(summaries.map { it.roomId.value })
+                value = AsyncData.Success(summaries)
+            }
         }
-        // Element XX: locally pinned rooms sort above everything else, keeping their relative order.
-        val pinnedRoomIds by HxPins.pinnedRoomIds.collectAsState()
+        // Element XX: locally pinned rooms form a fixed top block in pin order; unpinned rooms keep
+        // their activity order, and activity changes must not move a pinned room.
+        val pinnedRoomIdsOrdered by HxPins.pinnedRoomIdsOrdered.collectAsState()
         LaunchedEffect(roomSummaries) {
             // Element XX: resolve every joined non-space room for agent detection once, bounded and off main.
             val candidates = roomSummaries.dataOrNull().orEmpty()
@@ -326,7 +333,7 @@ class RoomListPresenter(
                     fullScreenIntentPermissionsState = fullScreenIntentPermissionsPresenter.present(),
                     batteryOptimizationState = batteryOptimizationPresenter.present(),
                     summaries = roomSummaries.dataOrNull().orEmpty()
-                        .sortedBy { room -> room.roomId.value !in pinnedRoomIds }
+                        .sortedByHxPinOrder(pinnedRoomIdsOrdered)
                         .toImmutableList(),
                     showAllActivity = showAllActivity,
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
@@ -394,4 +401,15 @@ class RoomListPresenter(
                 }
         }
     }
+}
+
+/**
+ * Pinned rooms come first in pin order; unpinned rooms keep the activity order supplied by the
+ * room list. Kotlin's sortedBy is stable, so all unpinned rooms (rank Int.MAX_VALUE) keep their
+ * relative order.
+ */
+internal fun List<RoomListRoomSummary>.sortedByHxPinOrder(pinnedRoomIdsOrdered: List<String>): List<RoomListRoomSummary> {
+    if (pinnedRoomIdsOrdered.isEmpty()) return this
+    val ranks = pinnedRoomIdsOrdered.withIndex().associate { (index, roomId) -> roomId to index }
+    return sortedBy { room -> ranks[room.roomId.value] ?: Int.MAX_VALUE }
 }
