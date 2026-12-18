@@ -50,6 +50,8 @@ open class HomeStatePreviewParam : PreviewParameterProvider<HomeState> {
             ),
         ) + aHomeState(
             showMultiAccountAnnouncement = true,
+        ) + aHomeState(
+            currentHomeNavigationBarItem = HomeNavigationBarItem.Hq,
         )
 }
 

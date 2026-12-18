@@ -21,6 +21,9 @@ enum class HomeNavigationBarItem(
     ),
     Spaces(
         labelRes = R.string.screen_home_tab_spaces
+    ),
+    Hq(
+        labelRes = R.string.screen_home_tab_hq
     );
 
     @Composable
@@ -29,6 +32,7 @@ enum class HomeNavigationBarItem(
     ) = when (this) {
         Chats -> if (isSelected) CompoundIcons.ChatSolid() else CompoundIcons.Chat()
         Spaces -> if (isSelected) CompoundIcons.SpaceSolid() else CompoundIcons.Space()
+        Hq -> CompoundIcons.WebBrowser()
     }
 
     companion object {

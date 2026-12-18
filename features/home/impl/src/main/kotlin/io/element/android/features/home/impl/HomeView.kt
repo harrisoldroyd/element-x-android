@@ -26,6 +26,8 @@ import androidx.compose.material3.FabPosition
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -39,6 +41,7 @@ import androidx.compose.ui.zIndex
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.components.HomeTopBar
+import io.element.android.features.home.impl.components.HxControlWebView
 import io.element.android.features.home.impl.components.MultiAccountAnnouncementBottomSheet
 import io.element.android.features.home.impl.components.RoomListContentView
 import io.element.android.features.home.impl.components.RoomListMenuAction
@@ -55,6 +58,7 @@ import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersView
 import io.element.android.features.home.impl.spaces.HomeSpacesView
 import io.element.android.libraries.androidutils.throttler.FirstThrottler
+import io.element.android.libraries.designsystem.hx.HxControl
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.FloatingActionButton
@@ -173,7 +177,7 @@ private fun HomeScaffold(
     onSwitchToAccount: (SessionId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    fun onRoomClick(room: RoomListRoomSummary) {
+    fun onRoomSummaryClick(room: RoomListRoomSummary) {
         onRoomClick(room.roomId)
     }
 
@@ -181,6 +185,7 @@ private fun HomeScaffold(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(appBarState)
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
     val roomListState: RoomListState = state.roomListState
+    val hqPendingBadgeCount by HxControl.pendingBadgeCount.collectAsState()
 
     BackHandler(enabled = state.isBackHandlerEnabled) {
         if (state.currentHomeNavigationBarItem != HomeNavigationBarItem.Chats) {
@@ -242,14 +247,17 @@ private fun HomeScaffold(
                         val lazyListStateTarget = when (item) {
                             HomeNavigationBarItem.Chats -> roomsLazyListState
                             HomeNavigationBarItem.Spaces -> spacesLazyListState
+                            HomeNavigationBarItem.Hq -> null
                         }
-                        coroutineScope.launch {
-                            if (lazyListStateTarget.firstVisibleItemIndex > 10) {
-                                lazyListStateTarget.scrollToItem(10)
+                        if (lazyListStateTarget != null) {
+                            coroutineScope.launch {
+                                if (lazyListStateTarget.firstVisibleItemIndex > 10) {
+                                    lazyListStateTarget.scrollToItem(10)
+                                }
+                                // Also reset the scrollBehavior height offset as it's not triggered by programmatic scrolls
+                                scrollBehavior.state.heightOffset = 0f
+                                lazyListStateTarget.animateScrollToItem(0)
                             }
-                            // Also reset the scrollBehavior height offset as it's not triggered by programmatic scrolls
-                            scrollBehavior.state.heightOffset = 0f
-                            lazyListStateTarget.animateScrollToItem(0)
                         }
                     } else {
                         state.eventSink(HomeEvent.SelectHomeNavigationBarItem(item))
@@ -263,8 +271,10 @@ private fun HomeScaffold(
                         HomeNavigationBarItem.Spaces -> {
                             HomeFloatingActionButton(onCreateSpaceClick, CommonStrings.action_create_space)
                         }
+                        HomeNavigationBarItem.Hq -> Unit
                     }
                 },
+                hqBadgeCount = hqPendingBadgeCount,
                 totalUnreadCount = state.totalUnreadCount.toInt(),
             )
         },
@@ -288,6 +298,18 @@ private fun HomeScaffold(
                     .fillMaxSize()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
             ) {
+                HxControlWebView(
+                    isVisible = state.currentHomeNavigationBarItem == HomeNavigationBarItem.Hq,
+                    onOpenRoom = { roomId ->
+                        state.eventSink(HomeEvent.SelectHomeNavigationBarItem(HomeNavigationBarItem.Chats))
+                        onRoomClick(RoomId(roomId))
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(outerPadding)
+                        .padding(bottom = 96.dp)
+                        .consumeWindowInsets(outerPadding),
+                )
                 when (state.currentHomeNavigationBarItem) {
                     HomeNavigationBarItem.Chats -> {
                         RoomListContentView(
@@ -299,7 +321,7 @@ private fun HomeScaffold(
                             eventSink = roomListState.eventSink,
                             onSetUpRecoveryClick = onSetUpRecoveryClick,
                             onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
-                            onRoomClick = ::onRoomClick,
+                            onRoomClick = ::onRoomSummaryClick,
                             onCreateRoomClick = onStartChatClick,
                             contentPadding = lazyColumnContentPadding + contentPadding,
                             modifier = Modifier
@@ -325,6 +347,7 @@ private fun HomeScaffold(
                             onExploreClick = {},
                         )
                     }
+                    HomeNavigationBarItem.Hq -> Unit
                 }
             }
         },
@@ -349,13 +372,14 @@ private fun HomeFloatingActionButton(
 @Composable
 private fun HomeBottomBar(
     totalUnreadCount: Int,
+    hqBadgeCount: Int,
     currentHomeNavigationBarItem: HomeNavigationBarItem,
     onItemClick: (HomeNavigationBarItem) -> Unit,
     modifier: Modifier = Modifier,
     floatingActionButton: (@Composable () -> Unit)?,
 ) {
     HorizontalFloatingToolbar(
-        floatingActionButton = floatingActionButton,
+        floatingActionButton = if (currentHomeNavigationBarItem == HomeNavigationBarItem.Hq) null else floatingActionButton,
         modifier = modifier
             .zIndex(1f),
     ) {
@@ -369,7 +393,11 @@ private fun HomeBottomBar(
                 tooltipLabel = stringResource(item.labelRes),
                 isSelected = isSelected,
                 onClick = { onItemClick(item) },
-                counter = totalUnreadCount.takeIf { item == HomeNavigationBarItem.Chats && it > 0 }
+                counter = when {
+                    item == HomeNavigationBarItem.Chats && totalUnreadCount > 0 -> totalUnreadCount
+                    item == HomeNavigationBarItem.Hq && hqBadgeCount > 0 -> hqBadgeCount
+                    else -> null
+                }
             )
         }
     }

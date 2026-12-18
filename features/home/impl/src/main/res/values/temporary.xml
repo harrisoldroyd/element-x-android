@@ -3,4 +3,6 @@
     <!-- Element XX: local chat pinning -->
     <string name="screen_roomlist_pin">Pin chat</string>
     <string name="screen_roomlist_unpin">Unpin chat</string>
+    <!-- Element XX: Hermes HQ control plane tab -->
+    <string name="screen_home_tab_hq">HQ</string>
 </resources>

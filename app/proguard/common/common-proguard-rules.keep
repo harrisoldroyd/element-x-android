@@ -77,3 +77,9 @@
 
 # Rustls Platform Verifier
 -keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }
+
+# Hermes HQ WebView JavaScript bridge (window.HxBridge)
+-keepattributes JavascriptInterface
+-keepclassmembers class io.element.android.libraries.designsystem.hx.HxControlBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}
