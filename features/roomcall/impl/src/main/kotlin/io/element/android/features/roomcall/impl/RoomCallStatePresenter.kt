@@ -21,6 +21,8 @@ import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.hx.HxAgents
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.CallIntentConsensus
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -32,6 +34,7 @@ class RoomCallStatePresenter(
     private val room: JoinedRoom,
     private val currentCallService: CurrentCallService,
     private val sessionEnterpriseService: SessionEnterpriseService,
+    private val matrixClient: MatrixClient,
 ) : Presenter<RoomCallState> {
     @Composable
     override fun present(): RoomCallState {
@@ -46,12 +49,31 @@ class RoomCallStatePresenter(
             }
         }
         val currentCall by currentCallService.currentCall.collectAsState()
-        // Element XX: never offer calls in a one-to-one room with the local agent accounts.
+        val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+        // Element XX: never offer calls in a one-to-one room whose other member is an agent,
+        // using the same hardcoded-list plus profile-field rule and cache as the Agent badge.
         // Membership, not RoomInfo.isDm: a DM without the account-data flag still has two members.
-        val hxSuppressCalls by produceState(initialValue = false, room.roomId) {
+        val hxSuppressCalls by produceState(
+            initialValue = HxAgents.isAgentRoom(room.roomId.value),
+            room.roomId,
+            hxAgentRoomIds,
+        ) {
             value = runCatching {
                 val ids = room.getMembers(limit = 3).getOrNull()?.map { it.userId.value }.orEmpty()
-                HxAgents.detectAgentUserId(ids, room.sessionId.value) != null
+                if (ids.size != 2) {
+                    false
+                } else {
+                    val roomId = room.roomId.value
+                    if (!HxAgents.hasCachedResolution(roomId)) {
+                        HxAgents.resolveRoom(
+                            roomId = roomId,
+                            memberIds = ids,
+                            selfUserId = room.sessionId.value,
+                            fetchProfileField = { userId, key -> matrixClient.getProfileField(UserId(userId), key) },
+                        )
+                    }
+                    HxAgents.isAgentRoom(roomId)
+                }
             }.getOrDefault(false)
         }
         val isUserLocallyInTheCall by remember {

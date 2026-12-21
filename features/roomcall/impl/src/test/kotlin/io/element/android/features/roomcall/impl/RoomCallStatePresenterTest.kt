@@ -14,13 +14,20 @@ import io.element.android.features.call.api.CurrentCallService
 import io.element.android.features.call.test.FakeCurrentCallService
 import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
+import io.element.android.libraries.designsystem.hx.HxAgents
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.CallIntentConsensus
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.StateEventType
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
+import io.element.android.libraries.matrix.test.room.aRoomMember
 import io.element.android.libraries.matrix.test.room.powerlevels.FakeRoomPermissions
 import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.test
@@ -403,6 +410,71 @@ class RoomCallStatePresenterTest {
         }
     }
 
+    @Test
+    fun `present - call is hidden for a two member room whose other member has the agent profile field`() = runTest {
+        val selfId = "@testui:op3060.tail0a84e3.ts.net"
+        val trainerId = UserId("@trainer:op3060.tail0a84e3.ts.net")
+        val roomId = RoomId("!hx-call-tag-test:example.org")
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                sessionId = SessionId(selfId),
+                roomId = roomId,
+                initialRoomInfo = aRoomInfo(isDm = true, activeMembersCount = 2, joinedMembersCount = 2),
+                roomPermissions = roomPermissions(true),
+                getMembersResult = {
+                    Result.success(
+                        listOf(
+                            aRoomMember(userId = UserId(selfId)),
+                            aRoomMember(userId = trainerId),
+                        )
+                    )
+                },
+            )
+        )
+        val matrixClient = FakeMatrixClient().apply {
+            givenGetProfileFieldResult(
+                userId = trainerId,
+                key = HxAgents.AGENT_PROFILE_FIELD,
+                result = Result.success("""{"io.harris.agent":{"v":1,"profile":"trainer"}}"""),
+            )
+        }
+        val presenter = createRoomCallStatePresenter(joinedRoom = room, matrixClient = matrixClient)
+        presenter.test {
+            assertThat(awaitItem()).isEqualTo(RoomCallState.Unavailable)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(HxAgents.isAgentRoom(roomId.value)).isTrue()
+    }
+
+    @Test
+    fun `present - call remains available for a non-tagged two member room`() = runTest {
+        val selfId = "@testui:op3060.tail0a84e3.ts.net"
+        val otherId = UserId("@human:op3060.tail0a84e3.ts.net")
+        val roomId = RoomId("!hx-call-untagged-test:example.org")
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                sessionId = SessionId(selfId),
+                roomId = roomId,
+                initialRoomInfo = aRoomInfo(isDm = true, activeMembersCount = 2, joinedMembersCount = 2),
+                roomPermissions = roomPermissions(true),
+                getMembersResult = {
+                    Result.success(
+                        listOf(
+                            aRoomMember(userId = UserId(selfId)),
+                            aRoomMember(userId = otherId),
+                        )
+                    )
+                },
+            )
+        )
+        val presenter = createRoomCallStatePresenter(joinedRoom = room)
+        presenter.test {
+            skipItems(1)
+            assertThat(awaitItem()).isEqualTo(RoomCallState.StandBy(canStartCall = true, isDM = true))
+        }
+        assertThat(HxAgents.isAgentRoom(roomId.value)).isFalse()
+    }
+
     // Only the event types used by the test are expected, any other type is an error
     @Suppress("ElseCaseInsteadOfExhaustiveWhen")
     private fun roomPermissions(canJoinCall: Boolean): FakeRoomPermissions {
@@ -420,6 +492,7 @@ class RoomCallStatePresenterTest {
         joinedRoom: JoinedRoom,
         currentCallService: CurrentCallService = FakeCurrentCallService(),
         isElementCallAvailable: Boolean = true,
+        matrixClient: MatrixClient = FakeMatrixClient(),
     ): RoomCallStatePresenter {
         return RoomCallStatePresenter(
             room = joinedRoom,
@@ -427,6 +500,7 @@ class RoomCallStatePresenterTest {
             sessionEnterpriseService = FakeSessionEnterpriseService(
                 isElementCallAvailableResult = { isElementCallAvailable },
             ),
+            matrixClient = matrixClient,
         )
     }
 }

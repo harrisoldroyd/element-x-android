@@ -129,6 +129,34 @@ object HxAgents {
         return age in 0 until NEGATIVE_CACHE_TTL_MS
     }
 
+    /**
+     * Shared room-resolution path used by the room list and the call presenter.
+     *
+     * A failure to fetch the profile field is not cached, so the next resolution pass can retry.
+     */
+    suspend fun resolveRoom(
+        roomId: String,
+        memberIds: List<String>,
+        selfUserId: String,
+        fetchProfileField: suspend (userId: String, key: String) -> Result<String?>,
+    ) {
+        val other = otherMemberUserId(memberIds, selfUserId)
+        if (other == null) {
+            recordResolution(roomId, null)
+            return
+        }
+        if (other in HX_AGENT_USER_IDS) {
+            recordResolution(roomId, other)
+            return
+        }
+        fetchProfileField(other, AGENT_PROFILE_FIELD).onSuccess { rawFieldValue ->
+            recordResolution(
+                roomId = roomId,
+                agentUserId = other.takeIf { hasAgentProfileField(rawFieldValue) },
+            )
+        }
+    }
+
     fun recordResolution(roomId: String, agentUserId: String?) {
         synchronized(lock) {
             val previous = detected[roomId]

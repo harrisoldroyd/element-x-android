@@ -47,7 +47,6 @@ import io.element.android.features.leaveroom.api.LeaveRoomState
 import io.element.android.features.preferences.impl.tasks.MarkRoomAsRead
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
-import io.element.android.libraries.designsystem.hx.HX_AGENT_USER_IDS
 import io.element.android.libraries.designsystem.hx.HxAgents
 import io.element.android.libraries.designsystem.hx.HxPins
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -347,23 +346,12 @@ class RoomListPresenter(
     }
 
     private suspend fun resolveAgentRoom(roomId: String, memberIds: List<String>) {
-        val other = HxAgents.otherMemberUserId(memberIds, client.sessionId.value)
-        if (other == null) {
-            HxAgents.recordResolution(roomId, null)
-            return
-        }
-        if (other in HX_AGENT_USER_IDS) {
-            HxAgents.recordResolution(roomId, other)
-            return
-        }
-        // The Rust getProfile mapping does not expose custom profile fields, so fetch the marker
-        // endpoint directly. A failure is not cached, leaving the room due for a later retry.
-        client.getProfileField(UserId(other), HxAgents.AGENT_PROFILE_FIELD).onSuccess { rawFieldValue ->
-            HxAgents.recordResolution(
-                roomId = roomId,
-                agentUserId = other.takeIf { HxAgents.hasAgentProfileField(rawFieldValue) },
-            )
-        }
+        HxAgents.resolveRoom(
+            roomId = roomId,
+            memberIds = memberIds,
+            selfUserId = client.sessionId.value,
+            fetchProfileField = { userId, key -> client.getProfileField(UserId(userId), key) },
+        )
     }
 
     @Composable
