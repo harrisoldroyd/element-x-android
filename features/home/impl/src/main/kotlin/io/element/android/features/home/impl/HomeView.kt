@@ -204,6 +204,7 @@ private fun HomeScaffold(
     Scaffold(
         modifier = modifier,
         topBar = {
+            if (state.currentHomeNavigationBarItem != HomeNavigationBarItem.Hq) {
             HomeTopBar(
                 selectedNavigationItem = state.currentHomeNavigationBarItem,
                 currentUserAndNeighbors = state.currentUserAndNeighbors,
@@ -233,6 +234,7 @@ private fun HomeScaffold(
                 spaceFiltersState = roomListState.spaceFiltersState,
                 canReportBug = state.canReportBug,
             )
+            }
         },
         floatingActionButton = {
             val coroutineScope = rememberCoroutineScope()

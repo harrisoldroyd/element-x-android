@@ -20,6 +20,7 @@ import io.element.android.features.call.api.CurrentCallService
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.designsystem.hx.HX_AGENT_USER_IDS
 import io.element.android.libraries.designsystem.hx.HxAgents
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.UserId
@@ -50,31 +51,63 @@ class RoomCallStatePresenter(
         }
         val currentCall by currentCallService.currentCall.collectAsState()
         val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
-        // Element XX: never offer calls in a one-to-one room whose other member is an agent,
-        // using the same hardcoded-list plus profile-field rule and cache as the Agent badge.
-        // Membership, not RoomInfo.isDm: a DM without the account-data flag still has two members.
+        val roomId = room.roomId.value
+        // Element XX: never offer calls in an agent room, using the same hardcoded-list plus
+        // profile-field rule and cache as the Agent badge. Calls stay hidden while a room is
+        // unresolved, and are only shown after it is genuinely resolved as a non-agent.
         val hxSuppressCalls by produceState(
-            initialValue = HxAgents.isAgentRoom(room.roomId.value),
+            initialValue = if (HxAgents.isAgentRoom(roomId)) {
+                true
+            } else {
+                !HxAgents.hasCachedResolution(roomId)
+            },
             room.roomId,
             hxAgentRoomIds,
         ) {
             value = runCatching {
-                val ids = room.getMembers(limit = 3).getOrNull()?.map { it.userId.value }.orEmpty()
-                if (ids.size != 2) {
-                    false
+                if (HxAgents.isAgentRoom(roomId)) {
+                    true
                 } else {
-                    val roomId = room.roomId.value
-                    if (!HxAgents.hasCachedResolution(roomId)) {
-                        HxAgents.resolveRoom(
-                            roomId = roomId,
-                            memberIds = ids,
-                            selfUserId = room.sessionId.value,
-                            fetchProfileField = { userId, key -> matrixClient.getProfileField(UserId(userId), key) },
-                        )
+                    val memberIds = runCatching { room.getMembers(limit = 3) }
+                        .getOrNull()
+                        ?.getOrNull()
+                        ?.map { it.userId.value }
+                    if (memberIds == null) {
+                        // Fail closed unless this room was already genuinely resolved as non-agent.
+                        !HxAgents.hasCachedResolution(roomId)
+                    } else {
+                        val selfUserId = room.sessionId.value
+                        val hardcodedAgent = memberIds.firstOrNull { it != selfUserId && it in HX_AGENT_USER_IDS }
+                        when {
+                            hardcodedAgent != null -> {
+                                // Hardcoded agents always suppress calls, even if membership is noisy.
+                                HxAgents.recordResolution(roomId, hardcodedAgent)
+                                true
+                            }
+                            memberIds.size != 2 -> {
+                                // Profile-tagged agents are defined for two-member rooms;
+                                // group rooms keep calls unless hardcoded/known above.
+                                false
+                            }
+                            else -> {
+                                if (!HxAgents.hasCachedResolution(roomId)) {
+                                    HxAgents.resolveRoom(
+                                        roomId = roomId,
+                                        memberIds = memberIds,
+                                        selfUserId = selfUserId,
+                                        fetchProfileField = { userId, key ->
+                                            matrixClient.getProfileField(UserId(userId), key)
+                                        },
+                                    )
+                                }
+                                // A failed profile lookup leaves the cache unresolved: fail closed.
+                                // A fresh cached negative allows calls; a cached positive suppresses.
+                                !HxAgents.hasCachedResolution(roomId) || HxAgents.isAgentRoom(roomId)
+                            }
+                        }
                     }
-                    HxAgents.isAgentRoom(roomId)
                 }
-            }.getOrDefault(false)
+            }.getOrDefault(true)
         }
         val isUserLocallyInTheCall by remember {
             derivedStateOf {

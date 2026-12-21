@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.net.URI
 import java.net.URISyntaxException
+import java.net.URLEncoder
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -34,6 +35,25 @@ object HxControl {
 
     fun setPendingBadge(count: Int) {
         _pendingBadgeCount.value = count.coerceAtLeast(0)
+    }
+
+    private fun accentHex(accentColorInt: Int): String =
+        String.format("#%06X", 0xFFFFFF and accentColorInt)
+
+    /** Build the HQ URL with the current Element XX theme, accent, and embedded layout flag. */
+    fun buildHqUrl(isDark: Boolean, accentColorInt: Int, embed: Boolean = true): String {
+        val theme = if (isDark) "dark" else "light"
+        val accent = URLEncoder.encode(accentHex(accentColorInt), Charsets.UTF_8.name())
+        val embedded = if (embed) "1" else "0"
+        return "$HQ_URL/?hq_theme=$theme&hq_accent=$accent&hq_embed=$embedded"
+    }
+
+    /** JS call sent on page load and when the app theme or accent changes. */
+    fun themeApplyJavascript(isDark: Boolean, accentColorInt: Int, embed: Boolean = true): String {
+        val theme = if (isDark) "dark" else "light"
+        val accent = accentHex(accentColorInt)
+        val embedded = if (embed) "true" else "false"
+        return "window.__hqApplyTheme && window.__hqApplyTheme({\"theme\":\"$theme\",\"accent\":\"$accent\",\"embed\":$embedded})"
     }
 }
 

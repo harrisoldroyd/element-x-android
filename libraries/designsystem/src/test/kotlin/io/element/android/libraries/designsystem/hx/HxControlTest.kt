@@ -42,6 +42,31 @@ class HxControlTest {
     }
 
     @Test
+    fun `hq url carries theme accent and embed flag for allowed origin`() {
+        val url = HxControl.buildHqUrl(isDark = false, accentColorInt = 0xFF0DBD8B.toInt())
+        assertThat(url).startsWith("${HxControl.HQ_URL}/?")
+        assertThat(url).contains("hq_theme=light")
+        assertThat(url).contains("hq_accent=%230DBD8B")
+        assertThat(url).contains("hq_embed=1")
+        assertThat(isAllowedOrigin(url)).isTrue()
+
+        val darkUrl = HxControl.buildHqUrl(isDark = true, accentColorInt = 0xFF1E88E5.toInt(), embed = false)
+        assertThat(darkUrl).contains("hq_theme=dark")
+        assertThat(darkUrl).contains("hq_accent=%231E88E5")
+        assertThat(darkUrl).contains("hq_embed=0")
+        assertThat(isAllowedOrigin(darkUrl)).isTrue()
+    }
+
+    @Test
+    fun `theme apply javascript passes theme accent and embed`() {
+        val script = HxControl.themeApplyJavascript(isDark = false, accentColorInt = 0xFF0DBD8B.toInt())
+        assertThat(script).contains("\"theme\":\"light\"")
+        assertThat(script).contains("\"accent\":\"#0DBD8B\"")
+        assertThat(script).contains("\"embed\":true")
+        assertThat(script).startsWith("window.__hqApplyTheme")
+    }
+
+    @Test
     fun `pending badge count clamps negative values to zero`() {
         HxControl.setPendingBadge(7)
         assertThat(HxControl.pendingBadgeCount.value).isEqualTo(7)

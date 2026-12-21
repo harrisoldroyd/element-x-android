@@ -16,6 +16,7 @@ import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.designsystem.hx.HxAgents
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
@@ -33,9 +34,17 @@ import io.element.android.tests.testutils.lambda.lambdaError
 import io.element.android.tests.testutils.test
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import org.junit.Before
 import org.junit.Test
 
 class RoomCallStatePresenterTest {
+    @Before
+    fun setUp() {
+        // Existing tests use the default fake room without member data; record it as a known
+        // non-agent so call-state tests exercise their normal (non-HQ) behaviour.
+        HxAgents.recordResolution(A_ROOM_ID.value, null)
+    }
+
     @Test
     fun `present - initial state`() = runTest {
         val room = FakeJoinedRoom(
@@ -444,6 +453,181 @@ class RoomCallStatePresenterTest {
             cancelAndIgnoreRemainingEvents()
         }
         assertThat(HxAgents.isAgentRoom(roomId.value)).isTrue()
+    }
+
+    @Test
+    fun `present - known agent room hides calls even when membership is not two`() = runTest {
+        val selfId = "@testui:op3060.tail0a84e3.ts.net"
+        val roomId = RoomId("!hx-known-agent-three:example.org")
+        HxAgents.recordResolution(roomId.value, "@cto:op3060.tail0a84e3.ts.net")
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                sessionId = SessionId(selfId),
+                roomId = roomId,
+                initialRoomInfo = aRoomInfo(isDm = false, activeMembersCount = 3, joinedMembersCount = 3),
+                roomPermissions = roomPermissions(true),
+                getMembersResult = {
+                    Result.success(
+                        listOf(
+                            aRoomMember(userId = UserId(selfId)),
+                            aRoomMember(userId = UserId("@cto:op3060.tail0a84e3.ts.net")),
+                            aRoomMember(userId = UserId("@other:example.org")),
+                        )
+                    )
+                },
+            )
+        )
+        val presenter = createRoomCallStatePresenter(joinedRoom = room)
+        presenter.test {
+            assertThat(awaitItem()).isEqualTo(RoomCallState.Unavailable)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - known agent room hides calls when getMembers fails`() = runTest {
+        val roomId = RoomId("!hx-known-agent-members-fail:example.org")
+        HxAgents.recordResolution(roomId.value, "@trainer:op3060.tail0a84e3.ts.net")
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                roomId = roomId,
+                initialRoomInfo = aRoomInfo(isDm = true, activeMembersCount = 2, joinedMembersCount = 2),
+                roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.failure(IllegalStateException("members unavailable")) },
+            )
+        )
+        val presenter = createRoomCallStatePresenter(joinedRoom = room)
+        presenter.test {
+            assertThat(awaitItem()).isEqualTo(RoomCallState.Unavailable)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - unresolved room with getMembers failure hides calls fail closed`() = runTest {
+        val roomId = RoomId("!hx-unresolved-members-fail:example.org")
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                roomId = roomId,
+                initialRoomInfo = aRoomInfo(isDm = true, activeMembersCount = 2, joinedMembersCount = 2),
+                roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.failure(IllegalStateException("members unavailable")) },
+            )
+        )
+        val presenter = createRoomCallStatePresenter(joinedRoom = room)
+        presenter.test {
+            assertThat(awaitItem()).isEqualTo(RoomCallState.Unavailable)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(HxAgents.hasCachedResolution(roomId.value)).isFalse()
+    }
+
+    @Test
+    fun `present - cached non-agent room keeps calls when getMembers later fails`() = runTest {
+        val roomId = RoomId("!hx-cached-nonagent-members-fail:example.org")
+        HxAgents.recordResolution(roomId.value, null)
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                roomId = roomId,
+                initialRoomInfo = aRoomInfo(isDm = true, activeMembersCount = 2, joinedMembersCount = 2),
+                roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.failure(IllegalStateException("members unavailable")) },
+            )
+        )
+        val presenter = createRoomCallStatePresenter(joinedRoom = room)
+        presenter.test {
+            skipItems(1)
+            assertThat(awaitItem()).isEqualTo(RoomCallState.StandBy(canStartCall = true, isDM = true))
+        }
+    }
+
+    @Test
+    fun `present - hardcoded agent hides calls unconditionally`() = runTest {
+        val selfId = "@testui:op3060.tail0a84e3.ts.net"
+        val ctoId = UserId("@cto:op3060.tail0a84e3.ts.net")
+        val roomId = RoomId("!hx-hardcoded-agent:example.org")
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                sessionId = SessionId(selfId),
+                roomId = roomId,
+                initialRoomInfo = aRoomInfo(isDm = true, activeMembersCount = 2, joinedMembersCount = 2),
+                roomPermissions = roomPermissions(true),
+                getMembersResult = {
+                    Result.success(
+                        listOf(
+                            aRoomMember(userId = UserId(selfId)),
+                            aRoomMember(userId = ctoId),
+                        )
+                    )
+                },
+            )
+        )
+        val presenter = createRoomCallStatePresenter(joinedRoom = room)
+        presenter.test {
+            assertThat(awaitItem()).isEqualTo(RoomCallState.Unavailable)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertThat(HxAgents.isAgentRoom(roomId.value)).isTrue()
+    }
+
+    @Test
+    fun `present - known agent room hides join call when a room call is ongoing`() = runTest {
+        val roomId = RoomId("!hx-known-agent-ongoing-call:example.org")
+        HxAgents.recordResolution(roomId.value, "@cos:op3060.tail0a84e3.ts.net")
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                roomId = roomId,
+                roomPermissions = roomPermissions(true),
+                initialRoomInfo = aRoomInfo(
+                    isDm = true,
+                    hasRoomCall = true,
+                    activeMembersCount = 2,
+                    joinedMembersCount = 2,
+                    activeCallIntentConsensus = CallIntentConsensus.Full(CallIntent.AUDIO),
+                ),
+                getMembersResult = {
+                    Result.success(
+                        listOf(
+                            aRoomMember(userId = UserId("@testui:op3060.tail0a84e3.ts.net")),
+                            aRoomMember(userId = UserId("@cos:op3060.tail0a84e3.ts.net")),
+                        )
+                    )
+                },
+            )
+        )
+        val presenter = createRoomCallStatePresenter(joinedRoom = room)
+        presenter.test {
+            assertThat(awaitItem()).isEqualTo(RoomCallState.Unavailable)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `present - non-agent group room keeps calls`() = runTest {
+        val selfId = "@testui:op3060.tail0a84e3.ts.net"
+        val roomId = RoomId("!hx-nonagent-group:example.org")
+        val room = FakeJoinedRoom(
+            baseRoom = FakeBaseRoom(
+                sessionId = SessionId(selfId),
+                roomId = roomId,
+                initialRoomInfo = aRoomInfo(isDm = false, activeMembersCount = 3, joinedMembersCount = 3),
+                roomPermissions = roomPermissions(true),
+                getMembersResult = {
+                    Result.success(
+                        listOf(
+                            aRoomMember(userId = UserId(selfId)),
+                            aRoomMember(userId = UserId("@one:example.org")),
+                            aRoomMember(userId = UserId("@two:example.org")),
+                        )
+                    )
+                },
+            )
+        )
+        val presenter = createRoomCallStatePresenter(joinedRoom = room)
+        presenter.test {
+            skipItems(1)
+            assertThat(awaitItem()).isEqualTo(RoomCallState.StandBy(canStartCall = true, isDM = false))
+        }
     }
 
     @Test
