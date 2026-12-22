@@ -172,6 +172,7 @@ class IncomingVerificationRequestObserverTest {
             },
             analyticsService = FakeAnalyticsService(),
             appMigrationRunner = FakeAppMigrationRunner(),
+            hxSettingsSyncManager = io.element.android.appnav.session.FakeHxSettingsSyncManager(),
         )
     }
 

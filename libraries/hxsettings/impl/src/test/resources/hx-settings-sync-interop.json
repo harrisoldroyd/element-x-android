@@ -1,0 +1,244 @@
+{
+    "schema": 1,
+    "localWriterId": "a3f19c02a3f19c02a3f19c02a3f19c02",
+    "remoteWriterId": "f00dbabe12345678",
+    "codecCases": [
+        {
+            "name": "appearance normalises colours, clamps radius, retains invalid and tombstones",
+            "kind": "appearance",
+            "inputs": [
+                "{\"schema\":1,\"accentColor\":{\"value\":\"#0dbd8b\",\"stamp\":[4,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"sentBubbleColor\":{\"value\":\"not-a-colour\",\"stamp\":[5,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"receivedBubbleColor\":{\"value\":null,\"stamp\":[6,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"bubbleRadius\":{\"value\":99,\"stamp\":[7,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]}}",
+                "{\"unknown\":\"ignored\",\"bubbleRadius\":{\"stamp\":[7,\"a3f19c02a3f19c02a3f19c02a3f19c02\"],\"value\":99},\"receivedBubbleColor\":{\"stamp\":[6,\"a3f19c02a3f19c02a3f19c02a3f19c02\"],\"value\":null},\"sentBubbleColor\":{\"stamp\":[5,\"a3f19c02a3f19c02a3f19c02a3f19c02\"],\"value\":\"not-a-colour\"},\"accentColor\":{\"stamp\":[4,\"a3f19c02a3f19c02a3f19c02a3f19c02\"],\"value\":\"#0dbd8b\"},\"schema\":1}"
+            ],
+            "canonical": "{\"schema\":1,\"accentColor\":{\"value\":\"#0DBD8B\",\"stamp\":[4,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"sentBubbleColor\":{\"value\":\"not-a-colour\",\"stamp\":[5,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"receivedBubbleColor\":{\"value\":null,\"stamp\":[6,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"bubbleRadius\":{\"value\":24,\"stamp\":[7,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]}}",
+            "effective": {
+                "accentColor": "#0DBD8B",
+                "sentBubbleColor": null,
+                "receivedBubbleColor": null,
+                "bubbleRadius": 24
+            }
+        },
+        {
+            "name": "appearance missing fields stay absent and null radius defaults effectively to 12",
+            "kind": "appearance",
+            "inputs": [
+                "{\"schema\":1,\"receivedBubbleColor\":{\"value\":\" #abcdef \",\"stamp\":[2,\"f00dbabe12345678\"]},\"bubbleRadius\":{\"value\":null,\"stamp\":[3,\"f00dbabe12345678\"]}}"
+            ],
+            "canonical": "{\"schema\":1,\"receivedBubbleColor\":{\"value\":\"#ABCDEF\",\"stamp\":[2,\"f00dbabe12345678\"]},\"bubbleRadius\":{\"value\":null,\"stamp\":[3,\"f00dbabe12345678\"]}}",
+            "effective": {
+                "accentColor": null,
+                "sentBubbleColor": null,
+                "receivedBubbleColor": "#ABCDEF",
+                "bubbleRadius": 12
+            }
+        },
+        {
+            "name": "appearance decimal radius avoids float noise",
+            "kind": "appearance",
+            "inputs": ["{\"schema\":1,\"bubbleRadius\":{\"value\":8.1,\"stamp\":[1,\"f00dbabe12345678\"]}}"],
+            "canonical": "{\"schema\":1,\"bubbleRadius\":{\"value\":8.1,\"stamp\":[1,\"f00dbabe12345678\"]}}",
+            "effective": {
+                "accentColor": null,
+                "sentBubbleColor": null,
+                "receivedBubbleColor": null,
+                "bubbleRadius": 8.1
+            }
+        },
+        {
+            "name": "pins canonicalise room order, preserve tombstones, and order live pins by stamp then room id",
+            "kind": "pins",
+            "inputs": [
+                "{\"schema\":1,\"pins\":{\"!tomb:example.org\":{\"present\":false,\"stamp\":[6,\"f00dbabe12345678\"]},\"!b:example.org\":{\"present\":true,\"stamp\":[2,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"!same-b\":{\"present\":true,\"stamp\":[3,\"r\"]},\"!same-a\":{\"present\":true,\"stamp\":[3,\"r\"]},\"!a:example.org\":{\"extra\":1,\"present\":true,\"stamp\":[1,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"!tie:example.org\":{\"present\":false,\"stamp\":[3,\"z\"]},\"!w:example.org\":{\"present\":true,\"stamp\":[4,\"a\"]},\"!v:example.org\":{\"present\":true,\"stamp\":[4,\"b\"]}}}",
+                "{\"pins\":{\"!v:example.org\":{\"stamp\":[4,\"b\"],\"present\":true},\"!w:example.org\":{\"stamp\":[4,\"a\"],\"present\":true},\"!tie:example.org\":{\"stamp\":[3,\"z\"],\"present\":false},\"!a:example.org\":{\"stamp\":[1,\"a3f19c02a3f19c02a3f19c02a3f19c02\"],\"present\":true},\"!same-a\":{\"stamp\":[3,\"r\"],\"present\":true},\"!same-b\":{\"stamp\":[3,\"r\"],\"present\":true},\"!b:example.org\":{\"stamp\":[2,\"a3f19c02a3f19c02a3f19c02a3f19c02\"],\"present\":true},\"!tomb:example.org\":{\"stamp\":[6,\"f00dbabe12345678\"],\"present\":false}},\"schema\":1}"
+            ],
+            "canonical": "{\"schema\":1,\"pins\":{\"!a:example.org\":{\"present\":true,\"stamp\":[1,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"!b:example.org\":{\"present\":true,\"stamp\":[2,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"!same-a\":{\"present\":true,\"stamp\":[3,\"r\"]},\"!same-b\":{\"present\":true,\"stamp\":[3,\"r\"]},\"!tie:example.org\":{\"present\":false,\"stamp\":[3,\"z\"]},\"!tomb:example.org\":{\"present\":false,\"stamp\":[6,\"f00dbabe12345678\"]},\"!v:example.org\":{\"present\":true,\"stamp\":[4,\"b\"]},\"!w:example.org\":{\"present\":true,\"stamp\":[4,\"a\"]}}}",
+            "orderedPins": [
+                "!a:example.org",
+                "!b:example.org",
+                "!same-a",
+                "!same-b",
+                "!w:example.org",
+                "!v:example.org"
+            ]
+        },
+        {
+            "name": "pins accept the maximum safe Lamport counter",
+            "kind": "pins",
+            "inputs": [
+                "{\"schema\":1,\"pins\":{\"!max:example.org\":{\"present\":true,\"stamp\":[9007199254740991,\"f00dbabe12345678\"]}}}"
+            ],
+            "canonical": "{\"schema\":1,\"pins\":{\"!max:example.org\":{\"present\":true,\"stamp\":[9007199254740991,\"f00dbabe12345678\"]}}}",
+            "orderedPins": ["!max:example.org"]
+        },
+        {
+            "name": "agent overrides canonicalise order and preserve null tombstones",
+            "kind": "overrides",
+            "inputs": [
+                "{\"schema\":1,\"overrides\":{\"!b:example.org\":{\"stamp\":[2,\"f00dbabe12345678\"],\"value\":false},\"!a:example.org\":{\"value\":null,\"stamp\":[3,\"f00dbabe12345678\"]},\"!c:example.org\":{\"value\":true,\"stamp\":[1,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]}}}",
+                "{\"overrides\":{\"!c:example.org\":{\"stamp\":[1,\"a3f19c02a3f19c02a3f19c02a3f19c02\"],\"value\":true},\"!a:example.org\":{\"stamp\":[3,\"f00dbabe12345678\"],\"value\":null},\"!b:example.org\":{\"value\":false,\"stamp\":[2,\"f00dbabe12345678\"]}},\"schema\":1}"
+            ],
+            "canonical": "{\"schema\":1,\"overrides\":{\"!a:example.org\":{\"value\":null,\"stamp\":[3,\"f00dbabe12345678\"]},\"!b:example.org\":{\"value\":false,\"stamp\":[2,\"f00dbabe12345678\"]},\"!c:example.org\":{\"value\":true,\"stamp\":[1,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]}}}"
+        },
+        {
+            "name": "appearance rejects malformed JSON",
+            "kind": "appearance",
+            "inputs": ["{not json"],
+            "reject": true
+        },
+        {
+            "name": "appearance rejects newer schema",
+            "kind": "appearance",
+            "inputs": ["{\"schema\":2,\"accentColor\":{\"value\":\"#FFFFFF\",\"stamp\":[1,\"a\"]}}"],
+            "reject": true
+        },
+        {
+            "name": "appearance rejects a null field instead of treating it as absent",
+            "kind": "appearance",
+            "inputs": ["{\"schema\":1,\"accentColor\":null}"],
+            "reject": true
+        },
+        {
+            "name": "appearance rejects a missing value or stamp",
+            "kind": "appearance",
+            "inputs": [
+                "{\"schema\":1,\"accentColor\":{\"stamp\":[1,\"a\"]}}",
+                "{\"schema\":1,\"accentColor\":{\"value\":\"#FFFFFF\"}}"
+            ],
+            "reject": true
+        },
+        {
+            "name": "appearance rejects invalid stamps",
+            "kind": "appearance",
+            "inputs": [
+                "{\"schema\":1,\"accentColor\":{\"value\":\"#FFFFFF\",\"stamp\":[1,\"bad writer!\"]}}",
+                "{\"schema\":1,\"accentColor\":{\"value\":\"#FFFFFF\",\"stamp\":[9007199254740992,\"a\"]}}",
+                "{\"schema\":1,\"accentColor\":{\"value\":\"#FFFFFF\",\"stamp\":[-1,\"a\"]}}"
+            ],
+            "reject": true
+        },
+        {
+            "name": "pins reject missing or null map",
+            "kind": "pins",
+            "inputs": ["{\"schema\":1}", "{\"schema\":1,\"pins\":null}"],
+            "reject": true
+        },
+        {
+            "name": "pins reject blank room ids and non-boolean present",
+            "kind": "pins",
+            "inputs": [
+                "{\"schema\":1,\"pins\":{\" \":{\"present\":true,\"stamp\":[1,\"a\"]}}}",
+                "{\"schema\":1,\"pins\":{\"!a\":{\"present\":\"yes\",\"stamp\":[1,\"a\"]}}}"
+            ],
+            "reject": true
+        },
+        {
+            "name": "agent overrides reject missing or null map",
+            "kind": "overrides",
+            "inputs": ["{\"schema\":1}", "{\"schema\":1,\"overrides\":null}"],
+            "reject": true
+        },
+        {
+            "name": "agent overrides reject non-boolean non-null values",
+            "kind": "overrides",
+            "inputs": ["{\"schema\":1,\"overrides\":{\"!a\":{\"value\":\"true\",\"stamp\":[1,\"a\"]}}}"],
+            "reject": true
+        }
+    ],
+    "mergeCases": [
+        {
+            "name": "appearance merges per field, resolves equal counter by writer id, and keeps tombstones",
+            "kind": "appearance",
+            "left": "{\"schema\":1,\"accentColor\":{\"value\":\"#111111\",\"stamp\":[4,\"a3f19c02\"]},\"sentBubbleColor\":{\"value\":\"#222222\",\"stamp\":[2,\"a3f19c02\"]},\"bubbleRadius\":{\"value\":8,\"stamp\":[3,\"a3f19c02\"]}}",
+            "right": "{\"schema\":1,\"accentColor\":{\"value\":\"#333333\",\"stamp\":[3,\"f00dbabe\"]},\"sentBubbleColor\":{\"value\":\"#444444\",\"stamp\":[2,\"f00dbabe\"]},\"receivedBubbleColor\":{\"value\":null,\"stamp\":[5,\"f00dbabe\"]},\"bubbleRadius\":{\"value\":99,\"stamp\":[4,\"f00dbabe\"]}}",
+            "merged": "{\"schema\":1,\"accentColor\":{\"value\":\"#111111\",\"stamp\":[4,\"a3f19c02\"]},\"sentBubbleColor\":{\"value\":\"#444444\",\"stamp\":[2,\"f00dbabe\"]},\"receivedBubbleColor\":{\"value\":null,\"stamp\":[5,\"f00dbabe\"]},\"bubbleRadius\":{\"value\":24,\"stamp\":[4,\"f00dbabe\"]}}"
+        },
+        {
+            "name": "appearance resolves identical stamps deterministically by encoded value",
+            "kind": "appearance",
+            "left": "{\"schema\":1,\"accentColor\":{\"value\":\"#AAAAAA\",\"stamp\":[7,\"tie\"]},\"sentBubbleColor\":{\"value\":null,\"stamp\":[7,\"tie\"]},\"bubbleRadius\":{\"value\":8,\"stamp\":[7,\"tie\"]}}",
+            "right": "{\"schema\":1,\"accentColor\":{\"value\":\"#BBBBBB\",\"stamp\":[7,\"tie\"]},\"sentBubbleColor\":{\"value\":\"#CCCCCC\",\"stamp\":[7,\"tie\"]},\"bubbleRadius\":{\"value\":12,\"stamp\":[7,\"tie\"]}}",
+            "merged": "{\"schema\":1,\"accentColor\":{\"value\":\"#BBBBBB\",\"stamp\":[7,\"tie\"]},\"sentBubbleColor\":{\"value\":\"#CCCCCC\",\"stamp\":[7,\"tie\"]},\"bubbleRadius\":{\"value\":8,\"stamp\":[7,\"tie\"]}}"
+        },
+        {
+            "name": "pins union concurrent edits, preserve tombstones, resolve conflicts and order live pins",
+            "kind": "pins",
+            "left": "{\"schema\":1,\"pins\":{\"!a:example.org\":{\"present\":true,\"stamp\":[1,\"a\"]},\"!b:example.org\":{\"present\":false,\"stamp\":[3,\"a\"]},\"!conflict:example.org\":{\"present\":true,\"stamp\":[5,\"a\"]},\"!tie:example.org\":{\"present\":false,\"stamp\":[8,\"tie\"]}}}",
+            "right": "{\"schema\":1,\"pins\":{\"!a:example.org\":{\"present\":false,\"stamp\":[2,\"b\"]},\"!c:example.org\":{\"present\":true,\"stamp\":[2,\"a\"]},\"!d:example.org\":{\"present\":true,\"stamp\":[4,\"b\"]},\"!conflict:example.org\":{\"present\":false,\"stamp\":[5,\"b\"]},\"!tie:example.org\":{\"present\":true,\"stamp\":[8,\"tie\"]}}}",
+            "merged": "{\"schema\":1,\"pins\":{\"!a:example.org\":{\"present\":false,\"stamp\":[2,\"b\"]},\"!b:example.org\":{\"present\":false,\"stamp\":[3,\"a\"]},\"!c:example.org\":{\"present\":true,\"stamp\":[2,\"a\"]},\"!conflict:example.org\":{\"present\":false,\"stamp\":[5,\"b\"]},\"!d:example.org\":{\"present\":true,\"stamp\":[4,\"b\"]},\"!tie:example.org\":{\"present\":true,\"stamp\":[8,\"tie\"]}}}",
+            "orderedPins": ["!c:example.org", "!d:example.org", "!tie:example.org"]
+        },
+        {
+            "name": "agent overrides union concurrent edits, preserve tombstones and resolve identical-stamp ties",
+            "kind": "overrides",
+            "left": "{\"schema\":1,\"overrides\":{\"!a:example.org\":{\"value\":true,\"stamp\":[2,\"a\"]},\"!b:example.org\":{\"value\":false,\"stamp\":[1,\"a\"]},\"!clear:example.org\":{\"value\":true,\"stamp\":[4,\"a\"]},\"!tie:example.org\":{\"value\":null,\"stamp\":[7,\"tie\"]}}}",
+            "right": "{\"schema\":1,\"overrides\":{\"!a:example.org\":{\"value\":null,\"stamp\":[3,\"b\"]},\"!c:example.org\":{\"value\":true,\"stamp\":[1,\"b\"]},\"!clear:example.org\":{\"value\":null,\"stamp\":[4,\"b\"]},\"!tie:example.org\":{\"value\":false,\"stamp\":[7,\"tie\"]}}}",
+            "merged": "{\"schema\":1,\"overrides\":{\"!a:example.org\":{\"value\":null,\"stamp\":[3,\"b\"]},\"!b:example.org\":{\"value\":false,\"stamp\":[1,\"a\"]},\"!c:example.org\":{\"value\":true,\"stamp\":[1,\"b\"]},\"!clear:example.org\":{\"value\":null,\"stamp\":[4,\"b\"]},\"!tie:example.org\":{\"value\":false,\"stamp\":[7,\"tie\"]}}}"
+        }
+    ],
+    "offlineScenario": {
+        "localWriterId": "a3f19c02a3f19c02a3f19c02a3f19c02",
+        "remoteWriterId": "f00dbabe12345678",
+        "localEdits": {
+            "appearance": [
+                { "field": "accentColor", "value": "#0dbd8b" },
+                { "field": "bubbleRadius", "value": 99 }
+            ],
+            "pins": [
+                { "roomId": "!local-b:example.org", "pinned": true },
+                { "roomId": "!local-a:example.org", "pinned": true }
+            ],
+            "overrides": [
+                { "roomId": "!local-ai:example.org", "value": true },
+                { "roomId": "!local-tomb:example.org", "value": null }
+            ]
+        },
+        "remote": {
+            "appearance": "{\"schema\":1,\"receivedBubbleColor\":{\"value\":\"#abcdef\",\"stamp\":[6,\"f00dbabe12345678\"]},\"bubbleRadius\":{\"value\":99,\"stamp\":[7,\"f00dbabe12345678\"]},\"sentBubbleColor\":{\"value\":null,\"stamp\":[5,\"f00dbabe12345678\"]}}",
+            "pins": "{\"schema\":1,\"pins\":{\"!tomb:example.org\":{\"present\":false,\"stamp\":[6,\"f00dbabe12345678\"]},\"!remote-b:example.org\":{\"present\":true,\"stamp\":[5,\"f00dbabe12345678\"]},\"!remote-a:example.org\":{\"present\":true,\"stamp\":[4,\"f00dbabe12345678\"]},\"!same-b:example.org\":{\"present\":true,\"stamp\":[3,\"f00dbabe12345678\"]},\"!same-a:example.org\":{\"present\":true,\"stamp\":[3,\"f00dbabe12345678\"]}}}",
+            "overrides": "{\"schema\":1,\"overrides\":{\"!remote-tomb:example.org\":{\"value\":null,\"stamp\":[6,\"f00dbabe12345678\"]},\"!remote-false:example.org\":{\"value\":false,\"stamp\":[5,\"f00dbabe12345678\"]},\"!remote-true:example.org\":{\"value\":true,\"stamp\":[4,\"f00dbabe12345678\"]},\"!local-ai:example.org\":{\"value\":false,\"stamp\":[3,\"f00dbabe12345678\"]}}}"
+        },
+        "merged": {
+            "appearance": "{\"schema\":1,\"accentColor\":{\"value\":\"#0DBD8B\",\"stamp\":[1,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"sentBubbleColor\":{\"value\":null,\"stamp\":[5,\"f00dbabe12345678\"]},\"receivedBubbleColor\":{\"value\":\"#ABCDEF\",\"stamp\":[6,\"f00dbabe12345678\"]},\"bubbleRadius\":{\"value\":24,\"stamp\":[7,\"f00dbabe12345678\"]}}",
+            "pins": "{\"schema\":1,\"pins\":{\"!local-a:example.org\":{\"present\":true,\"stamp\":[2,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"!local-b:example.org\":{\"present\":true,\"stamp\":[1,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"!remote-a:example.org\":{\"present\":true,\"stamp\":[4,\"f00dbabe12345678\"]},\"!remote-b:example.org\":{\"present\":true,\"stamp\":[5,\"f00dbabe12345678\"]},\"!same-a:example.org\":{\"present\":true,\"stamp\":[3,\"f00dbabe12345678\"]},\"!same-b:example.org\":{\"present\":true,\"stamp\":[3,\"f00dbabe12345678\"]},\"!tomb:example.org\":{\"present\":false,\"stamp\":[6,\"f00dbabe12345678\"]}}}",
+            "overrides": "{\"schema\":1,\"overrides\":{\"!local-ai:example.org\":{\"value\":false,\"stamp\":[3,\"f00dbabe12345678\"]},\"!local-tomb:example.org\":{\"value\":null,\"stamp\":[2,\"a3f19c02a3f19c02a3f19c02a3f19c02\"]},\"!remote-false:example.org\":{\"value\":false,\"stamp\":[5,\"f00dbabe12345678\"]},\"!remote-tomb:example.org\":{\"value\":null,\"stamp\":[6,\"f00dbabe12345678\"]},\"!remote-true:example.org\":{\"value\":true,\"stamp\":[4,\"f00dbabe12345678\"]}}}"
+        },
+        "effective": {
+            "appearance": {
+                "accentColor": "#0DBD8B",
+                "sentBubbleColor": null,
+                "receivedBubbleColor": "#ABCDEF",
+                "bubbleRadius": 24
+            },
+            "orderedPins": [
+                "!local-b:example.org",
+                "!local-a:example.org",
+                "!same-a:example.org",
+                "!same-b:example.org",
+                "!remote-a:example.org",
+                "!remote-b:example.org"
+            ],
+            "visibleOverrides": {
+                "!local-ai:example.org": false,
+                "!remote-false:example.org": false,
+                "!remote-true:example.org": true
+            }
+        },
+        "postMerge": {
+            "pin": {
+                "roomId": "!later:example.org",
+                "pinned": true,
+                "stamp": [7, "a3f19c02a3f19c02a3f19c02a3f19c02"]
+            },
+            "appearance": {
+                "field": "accentColor",
+                "value": "#000000",
+                "stamp": [8, "a3f19c02a3f19c02a3f19c02a3f19c02"]
+            },
+            "override": {
+                "roomId": "!later-agent:example.org",
+                "value": true,
+                "stamp": [7, "a3f19c02a3f19c02a3f19c02a3f19c02"]
+            }
+        }
+    }
+}

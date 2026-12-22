@@ -61,7 +61,11 @@ import io.element.android.libraries.designsystem.components.button.MainActionBut
 import io.element.android.libraries.designsystem.components.list.ListItemContent
 import io.element.android.libraries.designsystem.components.preferences.PreferenceCategory
 import io.element.android.libraries.designsystem.components.preferences.PreferenceSwitch
+import androidx.compose.runtime.rememberCoroutineScope
 import io.element.android.libraries.designsystem.hx.HxAgents
+import io.element.android.libraries.designsystem.hx.LocalHxSettingsRepository
+import io.element.android.libraries.designsystem.hx.effectiveHxAgentRoomIds
+import kotlinx.coroutines.launch
 import io.element.android.libraries.designsystem.modifiers.niceClickable
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.ElementPreviewDark
@@ -127,7 +131,11 @@ fun RoomDetailsView(
     leaveRoomView: @Composable () -> Unit,
 ) {
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
-    val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+    val hxSettingsRepository = LocalHxSettingsRepository.current
+    val hxCoroutineScope = rememberCoroutineScope()
+    val detectedAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+    val manualAgentOverrides by hxSettingsRepository.agentOverrides.collectAsState()
+    val hxAgentRoomIds = effectiveHxAgentRoomIds(detectedAgentRoomIds, manualAgentOverrides)
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -309,7 +317,11 @@ fun RoomDetailsView(
                 PreferenceSwitch(
                     title = "AI agent",
                     isChecked = state.roomId.value in hxAgentRoomIds,
-                    onCheckedChange = { HxAgents.setManualAgent(state.roomId.value, it) },
+                    onCheckedChange = { enabled ->
+                        hxCoroutineScope.launch {
+                            hxSettingsRepository.setAgentOverride(state.roomId.value, enabled)
+                        }
+                    },
                 )
                 if (state.canShowSecurityAndPrivacy && state.roomType is RoomDetailsType.Room) {
                     SecurityAndPrivacyItem(

@@ -604,5 +604,6 @@ fun createNotificationChannels(
         enterpriseService = enterpriseService,
         appPreferencesStore = io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore(),
         coroutineDispatchers = CoroutineDispatchers.Default,
+        hxActiveSettings = io.element.android.libraries.hxsettings.api.InMemoryHxActiveSettings(),
     )
 }

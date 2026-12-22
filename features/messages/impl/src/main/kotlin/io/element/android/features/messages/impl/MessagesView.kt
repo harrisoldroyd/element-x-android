@@ -122,6 +122,8 @@ import io.element.android.libraries.designsystem.components.dialogs.Confirmation
 import io.element.android.libraries.designsystem.components.dialogs.TextFieldDialog
 import io.element.android.libraries.designsystem.components.rememberExpandableBottomSheetLayoutState
 import io.element.android.libraries.designsystem.hx.HxAgents
+import io.element.android.libraries.designsystem.hx.LocalHxSettingsRepository
+import io.element.android.libraries.designsystem.hx.effectiveHxAgentRoomIds
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.text.toAnnotatedString
@@ -176,7 +178,10 @@ fun MessagesView(
     customReactionBottomSheet: @Composable () -> Unit,
 ) {
     val eventContentValidationState = LocalEventContentValidationState.current
-    val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+    val hxSettingsRepository = LocalHxSettingsRepository.current
+    val detectedAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+    val manualAgentOverrides by hxSettingsRepository.agentOverrides.collectAsState()
+    val hxAgentRoomIds = effectiveHxAgentRoomIds(detectedAgentRoomIds, manualAgentOverrides)
 
     OnLifecycleEvent { _, event ->
         state.voiceMessageComposerState.eventSink(VoiceMessageComposerEvent.LifecycleEvent(event))

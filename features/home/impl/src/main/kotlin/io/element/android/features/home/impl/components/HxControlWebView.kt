@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,8 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.libraries.designsystem.hx.HxControl
-import io.element.android.libraries.designsystem.hx.HxCustomisation
 import io.element.android.libraries.designsystem.hx.HxControlBridge
+import io.element.android.libraries.designsystem.hx.LocalHxCustomisation
+import io.element.android.libraries.designsystem.hx.accentColorInt
 import io.element.android.libraries.designsystem.hx.isAllowedOrigin
 import io.element.android.libraries.designsystem.theme.components.Button
 import io.element.android.libraries.designsystem.theme.components.Text
@@ -82,8 +82,8 @@ fun HxControlWebView(
     var loadError by remember { mutableStateOf<String?>(null) }
     val webViewRef = remember { HxWebViewRef() }
     val currentOnOpenRoom by rememberUpdatedState(onOpenRoom)
-    val customisation by HxCustomisation.state.collectAsState()
-    val accentColorInt = remember(customisation.accent) { HxCustomisation.accentColorInt() }
+    val customisation = LocalHxCustomisation.current
+    val accentColorInt = remember(customisation.accent) { customisation.accentColorInt() }
     val isDark = !ElementTheme.isLightTheme
     val themeUrl = remember(isDark, accentColorInt) { HxControl.buildHqUrl(isDark, accentColorInt) }
     val themeScript = remember(isDark, accentColorInt) { HxControl.themeApplyJavascript(isDark, accentColorInt) }

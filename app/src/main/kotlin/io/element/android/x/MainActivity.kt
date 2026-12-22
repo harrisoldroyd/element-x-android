@@ -76,12 +76,14 @@ class MainActivity : NodeActivity() {
         val colors by remember {
             appBindings.enterpriseService().semanticColorsFlow(sessionId = null)
         }.collectAsState(SemanticColorsLightDark.default)
+        val hxAppearance by appBindings.hxActiveSettings().appearance.collectAsState()
         ElementThemeApp(
             appPreferencesStore = appBindings.preferencesStore(),
             featureFlagService = appBindings.featureFlagService(),
             compoundLight = colors.light,
             compoundDark = colors.dark,
-            buildMeta = appBindings.buildMeta()
+            buildMeta = appBindings.buildMeta(),
+            hxAppearance = hxAppearance,
         ) {
             CompositionLocalProvider(
                 LocalSnackbarDispatcher provides appBindings.snackbarDispatcher(),

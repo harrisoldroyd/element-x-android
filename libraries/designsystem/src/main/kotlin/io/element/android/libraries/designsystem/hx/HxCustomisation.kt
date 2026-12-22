@@ -6,8 +6,6 @@
 
 package io.element.android.libraries.designsystem.hx
 
-import android.content.Context
-import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +22,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -40,9 +39,10 @@ import io.element.android.libraries.designsystem.components.preferences.Preferen
 import io.element.android.libraries.designsystem.theme.messageFromMeBackground
 import io.element.android.libraries.designsystem.theme.messageFromOtherBackground
 import io.element.android.libraries.designsystem.theme.components.Text
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import io.element.android.libraries.hxsettings.api.HxAppearance
+import io.element.android.libraries.hxsettings.api.HxSettingsRepository
 import kotlin.math.pow
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,9 +51,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenu
 
 /**
- * Fork-local runtime customisation (Element XX).
- * Values are persisted in their own SharedPreferences file and observed by the theme and the
- * message bubble composables, so a change applies on the next composition.
+ * Fork-local appearance values (Element XX).
+ * Runtime storage lives in the session-scoped HxSettingsRepository; these values are rendered through
+ * LocalHxCustomisation by the theme and message bubble composables.
  */
 object HxCustomisation {
     data class Values(
@@ -67,65 +67,22 @@ object HxCustomisation {
         }
     }
 
-    private const val PREFS_NAME = "element_xx_customisation"
-    private const val KEY_SENT = "sent_bubble"
-    private const val KEY_RECEIVED = "received_bubble"
-    private const val KEY_ACCENT = "accent"
-    private const val KEY_RADIUS = "bubble_radius"
-
-    private val _state = MutableStateFlow(Values())
-    val state: StateFlow<Values> = _state
-    private var prefs: SharedPreferences? = null
-
-    fun init(context: Context) {
-        if (prefs != null) return
-        val p = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs = p
-        _state.value = Values(
-            sentBubble = p.readColor(KEY_SENT),
-            receivedBubble = p.readColor(KEY_RECEIVED),
-            accent = p.readColor(KEY_ACCENT),
-            bubbleRadiusDp = p.getFloat(KEY_RADIUS, Values.DEFAULT_RADIUS_DP),
-        )
-    }
-
-    fun setSentBubble(color: Color?) = update { it.copy(sentBubble = color) }.also { writeColor(KEY_SENT, color) }
-    fun setReceivedBubble(color: Color?) = update { it.copy(receivedBubble = color) }.also { writeColor(KEY_RECEIVED, color) }
-    fun setAccent(color: Color?) = update { it.copy(accent = color) }.also { writeColor(KEY_ACCENT, color) }
-
-    /** Accent for non-Composable callers (notifications). Falls back to [HX_DEFAULT_ACCENT_INT]. */
-    fun accentColorInt(): Int = _state.value.accent?.toArgb() ?: HX_DEFAULT_ACCENT_INT
-
-    fun setBubbleRadius(dp: Float) {
-        val clamped = dp.coerceIn(0f, 24f)
-        update { it.copy(bubbleRadiusDp = clamped) }
-        prefs?.edit()?.putFloat(KEY_RADIUS, clamped)?.apply()
-    }
-
-    fun resetAll() {
-        _state.value = Values()
-        prefs?.edit()?.clear()?.apply()
-    }
-
-    private fun update(block: (Values) -> Values) {
-        _state.value = block(_state.value)
-    }
-
-    private fun writeColor(key: String, color: Color?) {
-        val editor = prefs?.edit() ?: return
-        if (color == null) editor.remove(key) else editor.putLong(key, color.toArgbLong())
-        editor.apply()
-    }
-
-    private fun SharedPreferences.readColor(key: String): Color? =
-        if (contains(key)) Color(getLong(key, 0L).toInt()) else null
-
-    private fun Color.toArgbLong(): Long = android.graphics.Color.argb(
-        (alpha * 255f).toInt(), (red * 255f).toInt(), (green * 255f).toInt(), (blue * 255f).toInt()
-    ).toLong()
 }
 
 val LocalHxCustomisation = staticCompositionLocalOf { HxCustomisation.Values() }
+
+val LocalHxSettingsRepository = staticCompositionLocalOf<HxSettingsRepository> { io.element.android.libraries.hxsettings.api.InMemoryHxSettingsRepository() }
+
+fun HxAppearance.toHxCustomisationValues(): HxCustomisation.Values = HxCustomisation.Values(
+    sentBubble = parseHexColor(effectiveSentBubbleColor()),
+    receivedBubble = parseHexColor(effectiveReceivedBubbleColor()),
+    accent = parseHexColor(effectiveAccentColor()),
+    bubbleRadiusDp = effectiveBubbleRadiusDp(),
+)
+
+fun HxCustomisation.Values.accentColorInt(): Int = accent?.toArgb() ?: HX_DEFAULT_ACCENT_INT
+
+fun hxAccentColorInt(hexColor: String?): Int = parseHexColor(hexColor)?.toArgb() ?: HX_DEFAULT_ACCENT_INT
 
 /**
  * Alpha multiplier for message timestamps: 0 hides them, 1 shows them.
@@ -233,7 +190,8 @@ private fun Color.withLuminance(target: Double): Color {
     )
 }
 
-fun parseHexColor(input: String): Color? {
+fun parseHexColor(input: String?): Color? {
+    if (input == null) return null
     val cleaned = input.trim().removePrefix("#")
     if (cleaned.length != 6 && cleaned.length != 8) return null
     val value = cleaned.toLongOrNull(16) ?: return null
@@ -250,34 +208,41 @@ fun Color.toHexString(): String = String.format("#%06X", 0xFFFFFF and android.gr
 ))
 
 @Composable
-fun HxCustomisationSection(modifier: Modifier = Modifier) {
-    val values by HxCustomisation.state.collectAsState()
+fun HxCustomisationSection(
+    modifier: Modifier = Modifier,
+    repository: HxSettingsRepository = LocalHxSettingsRepository.current,
+) {
+    val appearance by repository.appearance.collectAsState()
+    val values = appearance.toHxCustomisationValues()
+    val coroutineScope = rememberCoroutineScope()
     PreferenceCategory(modifier = modifier, title = "Element XX") {
         HxBubblePreview(values = values)
         PreferenceSlide(
             title = "Bubble corner radius",
             summary = "${values.bubbleRadiusDp.toInt()} dp",
             value = values.bubbleRadiusDp / 24f,
-            onValueChange = { HxCustomisation.setBubbleRadius(it * 24f) },
+            onValueChange = { fraction ->
+                coroutineScope.launch { repository.setBubbleRadius(fraction * 24f) }
+            },
             steps = 23,
         )
         HxColorRow(
             title = "My bubble colour",
             current = values.sentBubble,
             fallback = ElementTheme.colors.messageFromMeBackground,
-            onPick = HxCustomisation::setSentBubble,
+            onPick = { color -> coroutineScope.launch { repository.setSentBubbleColor(color?.toHexString()) } },
         )
         HxColorRow(
             title = "Other bubble colour",
             current = values.receivedBubble,
             fallback = ElementTheme.colors.messageFromOtherBackground,
-            onPick = HxCustomisation::setReceivedBubble,
+            onPick = { color -> coroutineScope.launch { repository.setReceivedBubbleColor(color?.toHexString()) } },
         )
         HxColorRow(
             title = "Accent colour",
             current = values.accent,
             fallback = ElementTheme.colors.bgAccentRest,
-            onPick = HxCustomisation::setAccent,
+            onPick = { color -> coroutineScope.launch { repository.setAccentColor(color?.toHexString()) } },
         )
     }
 }

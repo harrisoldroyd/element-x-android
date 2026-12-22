@@ -17,6 +17,7 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.auth.FakeMatrixAuthenticationService
+import io.element.android.libraries.hxsettings.api.HxSettingsSyncManager
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
 import io.element.android.tests.testutils.testCoroutineDispatchers
@@ -154,11 +155,13 @@ class MatrixSessionCacheTest {
         syncOrchestratorFactory: SyncOrchestrator.Factory = createSyncOrchestratorFactory(),
         analyticsService: FakeAnalyticsService = FakeAnalyticsService(),
         appMigrationRunner: AppMigrationRunner = FakeAppMigrationRunner(),
+        hxSettingsSyncManager: HxSettingsSyncManager = FakeHxSettingsSyncManager(),
     ) = MatrixSessionCache(
         authenticationService = authenticationService,
         syncOrchestratorFactory = syncOrchestratorFactory,
         analyticsService = analyticsService,
         appMigrationRunner = appMigrationRunner,
+        hxSettingsSyncManager = hxSettingsSyncManager,
     )
 
     private fun TestScope.createSyncOrchestratorFactory(): SyncOrchestrator.Factory {

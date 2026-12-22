@@ -55,7 +55,8 @@ import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.hx.HxAgentBadge
 import io.element.android.libraries.designsystem.hx.HxAgents
-import io.element.android.libraries.designsystem.hx.HxPins
+import io.element.android.libraries.designsystem.hx.LocalHxSettingsRepository
+import io.element.android.libraries.designsystem.hx.effectiveHxAgentRoomIds
 import io.element.android.libraries.designsystem.modifiers.onKeyboardContextMenuAction
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
@@ -88,8 +89,11 @@ internal fun RoomSummaryRow(
     isAgentWorking: Boolean = false,
     eventSink: (RoomListEvent) -> Unit,
 ) {
-    val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
-    val hxPinnedRoomIds by HxPins.pinnedRoomIds.collectAsState()
+    val hxSettingsRepository = LocalHxSettingsRepository.current
+    val detectedAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+    val manualAgentOverrides by hxSettingsRepository.agentOverrides.collectAsState()
+    val hxAgentRoomIds = effectiveHxAgentRoomIds(detectedAgentRoomIds, manualAgentOverrides)
+    val hxPinnedRoomIds by hxSettingsRepository.pinnedRoomIds.collectAsState()
     Box(modifier = modifier) {
         when (room.displayType) {
             RoomSummaryDisplayType.PLACEHOLDER -> {

@@ -52,6 +52,7 @@ dependencies {
     implementation(projects.libraries.mediaupload.api)
     implementation(projects.libraries.permissions.api)
     implementation(projects.libraries.preferences.api)
+    implementation(projects.libraries.hxsettings.api)
     implementation(projects.libraries.emoji.api)
     implementation(projects.libraries.slashcommands.api)
     implementation(projects.libraries.audio.api)

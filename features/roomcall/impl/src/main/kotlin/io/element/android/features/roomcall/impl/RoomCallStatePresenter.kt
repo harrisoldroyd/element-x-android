@@ -22,6 +22,8 @@ import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.hx.HX_AGENT_USER_IDS
 import io.element.android.libraries.designsystem.hx.HxAgents
+import io.element.android.libraries.designsystem.hx.effectiveHxAgentRoomIds
+import io.element.android.libraries.hxsettings.api.HxSettingsRepository
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.notification.CallIntent
@@ -36,6 +38,7 @@ class RoomCallStatePresenter(
     private val currentCallService: CurrentCallService,
     private val sessionEnterpriseService: SessionEnterpriseService,
     private val matrixClient: MatrixClient,
+    private val hxSettingsRepository: HxSettingsRepository,
 ) : Presenter<RoomCallState> {
     @Composable
     override fun present(): RoomCallState {
@@ -50,22 +53,34 @@ class RoomCallStatePresenter(
             }
         }
         val currentCall by currentCallService.currentCall.collectAsState()
-        val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+        val detectedAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+        val manualAgentOverrides by hxSettingsRepository.agentOverrides.collectAsState()
+        val hxAgentRoomIds = effectiveHxAgentRoomIds(detectedAgentRoomIds, manualAgentOverrides)
         val roomId = room.roomId.value
+        val manualOverride = manualAgentOverrides[roomId]
         // Element XX: never offer calls in an agent room, using the same hardcoded-list plus
         // profile-field rule and cache as the Agent badge. Calls stay hidden while a room is
         // unresolved, and are only shown after it is genuinely resolved as a non-agent.
         val hxSuppressCalls by produceState(
-            initialValue = if (HxAgents.isAgentRoom(roomId)) {
-                true
-            } else {
-                !HxAgents.hasCachedResolution(roomId)
+            initialValue = when (manualOverride) {
+                true -> true
+                false -> false
+                null -> if (HxAgents.isAgentRoom(roomId)) {
+                    true
+                } else {
+                    !HxAgents.hasCachedResolution(roomId)
+                }
             },
             room.roomId,
             hxAgentRoomIds,
+            manualOverride,
         ) {
             value = runCatching {
-                if (HxAgents.isAgentRoom(roomId)) {
+                if (manualOverride == true) {
+                    true
+                } else if (manualOverride == false) {
+                    false
+                } else if (HxAgents.isAgentRoom(roomId)) {
                     true
                 } else {
                     val memberIds = runCatching { room.getMembers(limit = 3) }

@@ -830,6 +830,7 @@ fun TestScope.createDefaultNotificationDrawerManager(
             enterpriseService = enterpriseService,
             sessionStore = sessionStore,
             analyticsService = analyticsService,
+            hxActiveSettings = io.element.android.libraries.hxsettings.api.InMemoryHxActiveSettings(),
         ),
         appNavigationStateService = appNavigationStateService,
         coroutineScope = backgroundScope,

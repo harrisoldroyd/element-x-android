@@ -77,9 +77,11 @@ import io.element.android.libraries.architecture.createNode
 import io.element.android.libraries.architecture.waitForChildAttached
 import io.element.android.libraries.architecture.waitForNavTargetAttached
 import io.element.android.libraries.core.meta.BuildMeta
+import io.element.android.libraries.designsystem.hx.LocalHxSettingsRepository
 import io.element.android.libraries.designsystem.theme.ElementThemeApp
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.di.SessionScope
+import io.element.android.libraries.hxsettings.api.HxSettingsRepository
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.matrix.api.MatrixClient
@@ -151,6 +153,7 @@ class LoggedInFlowNode(
     private val appPreferencesStore: AppPreferencesStore,
     private val featureFlagService: FeatureFlagService,
     private val buildMeta: BuildMeta,
+    private val hxSettingsRepository: HxSettingsRepository,
     snackbarDispatcher: SnackbarDispatcher,
     private val analyticsService: AnalyticsService,
     private val analyticsRoomListStateWatcher: AnalyticsRoomListStateWatcher,
@@ -670,28 +673,32 @@ class LoggedInFlowNode(
         }.collectAsState(SemanticColorsLightDark.default)
 
         val mapTilerConfig by locationService.mapTilerConfig.collectAsState()
+        val hxAppearance by hxSettingsRepository.appearance.collectAsState()
 
-        ElementThemeApp(
-            appPreferencesStore = appPreferencesStore,
-            featureFlagService = featureFlagService,
-            compoundLight = colors.light,
-            compoundDark = colors.dark,
-            buildMeta = buildMeta,
-        ) {
-            CompositionLocalProvider(LocalMapTilerConfig provides mapTilerConfig) {
-                val isOnline by syncService.isOnline.collectAsState()
-                // Outside the connectivity indicator so the two strips stack rather than fight: an
-                // offline banner during a call belongs under the call bar, not over it.
-                nativeCallHost.Render(modifier = modifier) { callContentModifier ->
-                    ConnectivityIndicatorContainer(
-                        isOnline = isOnline,
-                        modifier = callContentModifier,
-                    ) { contentModifier ->
-                        Box(modifier = contentModifier) {
-                            val ftueState by ftueService.state.collectAsState()
-                            BackstackView(transitionHandler = rememberLoggedInFlowTransitionHandler(backstack))
-                            if (ftueState is FtueState.Complete) {
-                                PermanentChild(permanentNavModel = permanentNavModel, navTarget = NavTarget.LoggedInPermanent)
+        CompositionLocalProvider(LocalHxSettingsRepository provides hxSettingsRepository) {
+            ElementThemeApp(
+                appPreferencesStore = appPreferencesStore,
+                featureFlagService = featureFlagService,
+                compoundLight = colors.light,
+                compoundDark = colors.dark,
+                buildMeta = buildMeta,
+                hxAppearance = hxAppearance,
+            ) {
+                CompositionLocalProvider(LocalMapTilerConfig provides mapTilerConfig) {
+                    val isOnline by syncService.isOnline.collectAsState()
+                    // Outside the connectivity indicator so the two strips stack rather than fight: an
+                    // offline banner during a call belongs under the call bar, not over it.
+                    nativeCallHost.Render(modifier = modifier) { callContentModifier ->
+                        ConnectivityIndicatorContainer(
+                            isOnline = isOnline,
+                            modifier = callContentModifier,
+                        ) { contentModifier ->
+                            Box(modifier = contentModifier) {
+                                val ftueState by ftueService.state.collectAsState()
+                                BackstackView(transitionHandler = rememberLoggedInFlowTransitionHandler(backstack))
+                                if (ftueState is FtueState.Complete) {
+                                    PermanentChild(permanentNavModel = permanentNavModel, navTarget = NavTarget.LoggedInPermanent)
+                                }
                             }
                         }
                     }

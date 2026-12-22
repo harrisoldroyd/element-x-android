@@ -354,6 +354,7 @@ class RootFlowNodeTest : RobolectricTest() {
             syncOrchestratorFactory = FakeSyncOrchestratorFactory(),
             analyticsService = FakeAnalyticsService(),
             appMigrationRunner = FakeAppMigrationRunner(),
+            hxSettingsSyncManager = io.element.android.appnav.session.FakeHxSettingsSyncManager(),
         )
         val parentNode = FakeParentNode(
             graph = FakeNodeFactoriesBindings(

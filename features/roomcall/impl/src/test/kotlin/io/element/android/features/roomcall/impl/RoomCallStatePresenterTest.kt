@@ -15,6 +15,7 @@ import io.element.android.features.call.test.FakeCurrentCallService
 import io.element.android.features.enterprise.test.FakeSessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.designsystem.hx.HxAgents
+import io.element.android.libraries.hxsettings.api.InMemoryHxSettingsRepository
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.api.core.RoomId
@@ -685,6 +686,7 @@ class RoomCallStatePresenterTest {
                 isElementCallAvailableResult = { isElementCallAvailable },
             ),
             matrixClient = matrixClient,
+            hxSettingsRepository = InMemoryHxSettingsRepository(),
         )
     }
 }

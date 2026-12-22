@@ -494,6 +494,8 @@ class NotificationChannelsTest : RobolectricTest() {
         // doesn't fire and silently rewrite the prefs store. Tests that exercise the migration
         // construct their own store explicitly.
         appPreferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(messageSound = NotificationSound.ElementDefault),
+        hxActiveSettings: io.element.android.libraries.hxsettings.api.HxActiveSettings =
+            io.element.android.libraries.hxsettings.api.InMemoryHxActiveSettings(),
     ) = DefaultNotificationChannels(
         notificationManager = notificationManager,
         stringProvider = FakeStringProvider(),
@@ -501,5 +503,6 @@ class NotificationChannelsTest : RobolectricTest() {
         enterpriseService = enterpriseService,
         appPreferencesStore = appPreferencesStore,
         coroutineDispatchers = CoroutineDispatchers.Default,
+        hxActiveSettings = hxActiveSettings,
     )
 }

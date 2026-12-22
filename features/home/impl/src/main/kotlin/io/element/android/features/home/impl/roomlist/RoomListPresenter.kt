@@ -48,7 +48,8 @@ import io.element.android.features.preferences.impl.tasks.MarkRoomAsRead
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.hx.HxAgents
-import io.element.android.libraries.designsystem.hx.HxPins
+import io.element.android.libraries.designsystem.hx.effectiveHxAgentRoomIds
+import io.element.android.libraries.hxsettings.api.HxSettingsRepository
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.api.ShowAllActivityInRoomListFeature
@@ -101,6 +102,7 @@ class RoomListPresenter(
     private val globalSearchPresenter: Presenter<GlobalSearchState>,
     private val featureFlagService: FeatureFlagService,
     private val sessionStore: SessionStore,
+    private val hxSettingsRepository: HxSettingsRepository,
 ) : Presenter<RoomListState> {
     private val encryptionService = client.encryptionService
 
@@ -168,7 +170,9 @@ class RoomListPresenter(
                     leaveRoomState.eventSink(LeaveRoomEvent.LeaveRoom(event.roomId, needsConfirmation = event.needsConfirmation))
                 }
                 is RoomListEvent.SetRoomIsFavorite -> coroutineScope.setRoomIsFavorite(event.roomId, event.isFavorite)
-                is RoomListEvent.SetRoomPinned -> HxPins.setPinned(event.roomId.value, event.isPinned)
+                is RoomListEvent.SetRoomPinned -> coroutineScope.launch {
+                    hxSettingsRepository.setPinned(event.roomId.value, event.isPinned)
+                }
                 is RoomListEvent.MarkAsRead -> coroutineScope.markAsRead(event.roomId)
                 is RoomListEvent.MarkAsUnread -> coroutineScope.markAsUnread(event.roomId)
                 is RoomListEvent.AcceptInvite -> {
@@ -269,14 +273,18 @@ class RoomListPresenter(
             roomListDataSource.roomSummariesFlow.collect { summaries ->
                 // Element XX: migrate legacy unordered pins against the room-list display order
                 // before the first list is rendered, so an upgrade does not reshuffle anything.
-                HxPins.ensureOrder(summaries.map { it.roomId.value })
+                hxSettingsRepository.ensurePinOrder(summaries.map { it.roomId.value })
                 value = AsyncData.Success(summaries)
             }
         }
         // Element XX: locally pinned rooms form a fixed top block in pin order; unpinned rooms keep
         // their activity order, and activity changes must not move a pinned room.
-        val pinnedRoomIdsOrdered by HxPins.pinnedRoomIdsOrdered.collectAsState()
-        val hxAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+        val pinnedRoomIdsOrdered by hxSettingsRepository.pinnedRoomIdsOrdered.collectAsState()
+        val detectedAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
+        val manualAgentOverrides by hxSettingsRepository.agentOverrides.collectAsState()
+        val hxAgentRoomIds = remember(detectedAgentRoomIds, manualAgentOverrides) {
+            effectiveHxAgentRoomIds(detectedAgentRoomIds, manualAgentOverrides)
+        }
         val workingAgentRoomIds = rememberWorkingAgentRoomIds(hxAgentRoomIds)
         LaunchedEffect(roomSummaries) {
             // Element XX: resolve every joined non-space room for agent detection once, bounded and off main.
@@ -392,7 +400,7 @@ class RoomListPresenter(
             isDm = event.roomSummary.isDm,
             isFavorite = event.roomSummary.isFavorite,
             hasNewContent = event.roomSummary.hasNewContent,
-            isPinned = HxPins.isPinned(event.roomSummary.roomId.value),
+            isPinned = event.roomSummary.roomId.value in hxSettingsRepository.pinnedRoomIds.value,
         )
         contextMenuState.value = initialState
 
@@ -405,7 +413,7 @@ class RoomListPresenter(
                 .map { it.isFavorite }
                 .distinctUntilChanged()
 
-            val isPinnedFlow = HxPins.pinnedRoomIds
+            val isPinnedFlow = hxSettingsRepository.pinnedRoomIds
                 .map { pinned -> event.roomSummary.roomId.value in pinned }
                 .distinctUntilChanged()
 

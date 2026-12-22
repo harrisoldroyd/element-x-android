@@ -13,10 +13,12 @@ import coil3.ImageLoader
 import dev.zacsweers.metro.Inject
 import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.core.log.logger.LoggerTag
+import io.element.android.libraries.hxsettings.api.HxActiveSettings
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.push.api.notifications.NotificationIdProvider
 import io.element.android.libraries.push.impl.notifications.factories.NotificationAccountParams
-import io.element.android.libraries.designsystem.hx.HxCustomisation
+import io.element.android.libraries.designsystem.hx.hxAccentColorInt
 import io.element.android.libraries.push.impl.notifications.factories.NotificationCreator
 import io.element.android.libraries.push.impl.notifications.model.FallbackNotifiableEvent
 import io.element.android.libraries.push.impl.notifications.model.InviteNotifiableEvent
@@ -40,6 +42,7 @@ class NotificationRenderer(
     private val enterpriseService: EnterpriseService,
     private val sessionStore: SessionStore,
     private val analyticsService: AnalyticsService,
+    private val hxActiveSettings: HxActiveSettings,
 ) {
     suspend fun render(
         currentUser: MatrixUser,
@@ -48,7 +51,9 @@ class NotificationRenderer(
         imageLoader: ImageLoader,
     ) {
         val color = enterpriseService.brandColorsFlow(currentUser.userId).first()?.toArgb()
-            ?: HxCustomisation.accentColorInt()
+            ?: hxAccentColorInt(
+                hxActiveSettings.appearanceFor(SessionId(currentUser.userId.value)).effectiveAccentColor()
+            )
         val numberOfAccounts = sessionStore.numberOfSessions()
         val notificationAccountParams = NotificationAccountParams(
             user = currentUser,

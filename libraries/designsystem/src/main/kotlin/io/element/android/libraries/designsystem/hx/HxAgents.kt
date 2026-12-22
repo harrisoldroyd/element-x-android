@@ -38,8 +38,6 @@ object HxAgents {
     private const val KEY_DETECTED_PREFIX = "detected_"
     private const val KEY_DETECTED_AT_PREFIX = "checked_"
     private const val KEY_CACHE_VERSION = "detection_cache_version"
-    private const val KEY_MANUAL_AI = "manual_ai_rooms"
-    private const val KEY_MANUAL_NOT_AI = "manual_not_ai_rooms"
     private const val RESOLVED_NOT_AI = ""
     private const val CACHE_VERSION = 2
 
@@ -53,8 +51,6 @@ object HxAgents {
     private var prefs: SharedPreferences? = null
     private val detected = mutableMapOf<String, String?>()
     private val detectedAt = mutableMapOf<String, Long>()
-    private val manualAi = mutableSetOf<String>()
-    private val manualNotAi = mutableSetOf<String>()
     private val _agentRoomIds = MutableStateFlow<Set<String>>(emptySet())
     val agentRoomIds: StateFlow<Set<String>> = _agentRoomIds
 
@@ -85,10 +81,6 @@ object HxAgents {
                     }
                 }
             }
-            manualAi.clear()
-            manualAi.addAll(p.getStringSet(KEY_MANUAL_AI, emptySet()).orEmpty())
-            manualNotAi.clear()
-            manualNotAi.addAll(p.getStringSet(KEY_MANUAL_NOT_AI, emptySet()).orEmpty())
             publishLocked()
         }
     }
@@ -173,32 +165,27 @@ object HxAgents {
         }
     }
 
-    /** Manual override wins over detection in both directions. */
-    fun setManualAgent(roomId: String, enabled: Boolean) {
-        synchronized(lock) {
-            if (enabled) {
-                manualAi.add(roomId)
-                manualNotAi.remove(roomId)
-            } else {
-                manualAi.remove(roomId)
-                manualNotAi.add(roomId)
+    private fun publishLocked() {
+        _agentRoomIds.value = buildSet {
+            detected.forEach { (roomId, agentUserId) ->
+                if (agentUserId != null) add(roomId)
             }
-            prefs?.edit()
-                ?.putStringSet(KEY_MANUAL_AI, manualAi.toSet())
-                ?.putStringSet(KEY_MANUAL_NOT_AI, manualNotAi.toSet())
-                ?.apply()
-            publishLocked()
         }
     }
+}
 
-    private fun publishLocked() {
-        val effective = buildSet {
-            addAll(manualAi)
-            detected.forEach { (roomId, agentUserId) ->
-                if (agentUserId != null && roomId !in manualNotAi) add(roomId)
-            }
+/** Combines local detection with the synced manual overrides. `true` wins, `false` suppresses detection. */
+fun effectiveHxAgentRoomIds(
+    detectedRoomIds: Set<String>,
+    manualOverrides: Map<String, Boolean?>,
+): Set<String> = buildSet {
+    addAll(detectedRoomIds)
+    manualOverrides.forEach { (roomId, override) ->
+        when (override) {
+            true -> add(roomId)
+            false -> remove(roomId)
+            null -> Unit
         }
-        _agentRoomIds.value = effective
     }
 }
 

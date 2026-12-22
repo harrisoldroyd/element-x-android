@@ -82,6 +82,7 @@ dependencies {
     implementation(projects.libraries.matrixmedia.api)
     implementation(projects.features.networkmonitor.api)
     implementation(projects.libraries.preferences.api)
+    implementation(projects.libraries.hxsettings.api)
     implementation(projects.libraries.sessionStorage.api)
     implementation(projects.libraries.uiStrings)
     implementation(projects.libraries.troubleshoot.api)

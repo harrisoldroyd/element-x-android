@@ -46,6 +46,7 @@ dependencies {
     implementation(projects.libraries.deeplink.api)
     implementation(projects.libraries.fullscreenintent.api)
     implementation(projects.libraries.preferences.api)
+    implementation(projects.libraries.hxsettings.api)
     implementation(projects.libraries.push.api)
     implementation(projects.libraries.sessionStorage.api)
     implementation(projects.features.announcement.api)

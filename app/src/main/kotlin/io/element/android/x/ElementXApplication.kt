@@ -51,9 +51,7 @@ class ElementXApplication private constructor(
     override fun onCreate() {
         super.onCreate()
 
-        io.element.android.libraries.designsystem.hx.HxCustomisation.init(this)
         io.element.android.libraries.designsystem.hx.HxAgents.init(this)
-        io.element.android.libraries.designsystem.hx.HxPins.init(this)
 
         enableStrictMode()
 

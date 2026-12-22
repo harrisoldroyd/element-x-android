@@ -27,6 +27,7 @@ dependencies {
     implementation(projects.libraries.architecture)
     implementation(projects.libraries.designsystem)
     implementation(projects.libraries.matrix.api)
+    implementation(projects.libraries.hxsettings.api)
 
     testCommonDependencies(libs, true)
     testImplementation(projects.libraries.matrix.test)

@@ -31,6 +31,7 @@ import io.element.android.libraries.architecture.bindings
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.designsystem.theme.ElementThemeApp
 import io.element.android.libraries.featureflag.api.FeatureFlagService
+import io.element.android.libraries.hxsettings.api.HxActiveSettings
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import kotlinx.coroutines.launch
 
@@ -47,6 +48,7 @@ class PinUnlockActivity : AppCompatActivity() {
     @Inject lateinit var featureFlagService: FeatureFlagService
     @Inject lateinit var enterpriseService: EnterpriseService
     @Inject lateinit var buildMeta: BuildMeta
+    @Inject lateinit var hxActiveSettings: HxActiveSettings
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -57,12 +59,14 @@ class PinUnlockActivity : AppCompatActivity() {
             val colors by remember {
                 enterpriseService.semanticColorsFlow(sessionId = null)
             }.collectAsState(SemanticColorsLightDark.default)
+            val hxAppearance by hxActiveSettings.appearance.collectAsState()
             ElementThemeApp(
                 appPreferencesStore = appPreferencesStore,
                 featureFlagService = featureFlagService,
                 compoundLight = colors.light,
                 compoundDark = colors.dark,
                 buildMeta = buildMeta,
+                hxAppearance = hxAppearance,
             ) {
                 val state = presenter.present()
                 PinUnlockView(

@@ -28,8 +28,9 @@ import dev.zacsweers.metro.binding
 import io.element.android.features.enterprise.api.EnterpriseService
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.runCatchingExceptions
-import io.element.android.libraries.designsystem.hx.HxCustomisation
+import io.element.android.libraries.designsystem.hx.hxAccentColorInt
 import io.element.android.libraries.di.annotations.ApplicationContext
+import io.element.android.libraries.hxsettings.api.HxActiveSettings
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.NotificationSound
@@ -99,6 +100,7 @@ class DefaultNotificationChannels(
     private val enterpriseService: EnterpriseService,
     private val appPreferencesStore: AppPreferencesStore,
     private val coroutineDispatchers: CoroutineDispatchers,
+    private val hxActiveSettings: HxActiveSettings,
 ) : NotificationChannels {
     @Volatile private var currentNoisyChannelId: String = NOISY_NOTIFICATION_CHANNEL_ID_BASE
     @Volatile private var currentRingingCallChannelId: String = RINGING_CALL_NOTIFICATION_CHANNEL_ID_BASE
@@ -118,7 +120,7 @@ class DefaultNotificationChannels(
             return
         }
 
-        val accentColor = HxCustomisation.accentColorInt()
+        val accentColor = hxAccentColorInt(hxActiveSettings.appearance.value.effectiveAccentColor())
 
         // Single-snapshot read; keep this path minimal — extra ContentResolver lookups here would
         // risk a cold-start ANR.
@@ -335,7 +337,7 @@ class DefaultNotificationChannels(
     override fun recreateNoisyChannel(sound: NotificationSound, version: Int) {
         if (!supportNotificationChannels()) return
         synchronized(recreateLock) {
-            val accentColor = HxCustomisation.accentColorInt()
+            val accentColor = hxAccentColorInt(hxActiveSettings.appearance.value.effectiveAccentColor())
             val newChannelId = noisyNotificationChannelId(version)
             val soundUri = resolveNoisySoundUri(sound)
             grantSoundUriToSystem(soundUri)
@@ -352,7 +354,7 @@ class DefaultNotificationChannels(
     override fun recreateRingingCallChannel(sound: NotificationSound, version: Int) {
         if (!supportNotificationChannels()) return
         synchronized(recreateLock) {
-            val accentColor = HxCustomisation.accentColorInt()
+            val accentColor = hxAccentColorInt(hxActiveSettings.appearance.value.effectiveAccentColor())
             val newChannelId = ringingCallNotificationChannelId(version)
             val soundUri = resolveRingingSoundUri(sound)
             grantSoundUriToSystem(soundUri)

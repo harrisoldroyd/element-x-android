@@ -22,6 +22,7 @@ import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.di.identifiers.SentrySdkDsn
 import io.element.android.libraries.featureflag.api.FeatureFlagService
+import io.element.android.libraries.hxsettings.api.HxActiveSettings
 import io.element.android.libraries.matrix.api.platform.InitPlatformService
 import io.element.android.libraries.matrix.api.tracing.TracingService
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
@@ -50,6 +51,8 @@ interface AppBindings {
     fun enterpriseService(): EnterpriseService
 
     fun featureFlagService(): FeatureFlagService
+
+    fun hxActiveSettings(): HxActiveSettings
 
     fun buildMeta(): BuildMeta
 

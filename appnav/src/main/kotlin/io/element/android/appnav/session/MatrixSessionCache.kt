@@ -19,6 +19,7 @@ import io.element.android.libraries.androidutils.hash.hash
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.auth.MatrixAuthenticationService
+import io.element.android.libraries.hxsettings.api.HxSettingsSyncManager
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analyticsproviders.api.AnalyticsUserData
@@ -44,6 +45,7 @@ class MatrixSessionCache(
     private val syncOrchestratorFactory: SyncOrchestrator.Factory,
     private val analyticsService: AnalyticsService,
     private val appMigrationRunner: AppMigrationRunner,
+    private val hxSettingsSyncManager: HxSettingsSyncManager,
 ) : MatrixClientProvider {
     private val sessionIdsToMatrixSession = ConcurrentHashMap<SessionId, InMemoryMatrixSession>()
     private val _matrixClients = MutableStateFlow<List<MatrixClient>>(emptyList())
@@ -61,12 +63,14 @@ class MatrixSessionCache(
     }
 
     fun removeAll() {
+        sessionIdsToMatrixSession.keys.forEach { sessionId -> hxSettingsSyncManager.detach(sessionId) }
         sessionIdsToMatrixSession.clear()
         updateMatrixClients()
     }
 
     fun remove(sessionId: SessionId) {
         sessionIdsToMatrixSession.remove(sessionId)
+        hxSettingsSyncManager.detach(sessionId)
         updateMatrixClients()
     }
 
@@ -140,6 +144,7 @@ class MatrixSessionCache(
         )
         updateMatrixClients()
         syncOrchestrator.start()
+        hxSettingsSyncManager.attach(matrixClient)
     }
 
     private fun updateMatrixClients() {

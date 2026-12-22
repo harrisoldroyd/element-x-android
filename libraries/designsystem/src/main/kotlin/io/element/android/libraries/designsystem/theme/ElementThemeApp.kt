@@ -24,9 +24,10 @@ import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.core.meta.BuildType
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
-import io.element.android.libraries.designsystem.hx.HxCustomisation
 import io.element.android.libraries.designsystem.hx.LocalHxCustomisation
+import io.element.android.libraries.designsystem.hx.toHxCustomisationValues
 import io.element.android.libraries.designsystem.hx.withAccent
+import io.element.android.libraries.hxsettings.api.HxAppearance
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 
 val LocalBuildMeta = staticCompositionLocalOf {
@@ -62,6 +63,7 @@ fun ElementThemeApp(
     compoundLight: SemanticColors,
     compoundDark: SemanticColors,
     buildMeta: BuildMeta,
+    hxAppearance: HxAppearance = HxAppearance(),
     content: @Composable () -> Unit,
 ) {
     val isBlackThemeAllowed by remember {
@@ -70,7 +72,7 @@ fun ElementThemeApp(
     val theme by remember(isBlackThemeAllowed) {
         appPreferencesStore.getThemeFlow().mapToTheme(allowBlackTheme = isBlackThemeAllowed)
     }.collectAsState(initial = Theme.System)
-    val hxValues by HxCustomisation.state.collectAsState()
+    val hxValues = remember(hxAppearance) { hxAppearance.toHxCustomisationValues() }
     LaunchedEffect(theme) {
         AppCompatDelegate.setDefaultNightMode(
             when (theme) {
