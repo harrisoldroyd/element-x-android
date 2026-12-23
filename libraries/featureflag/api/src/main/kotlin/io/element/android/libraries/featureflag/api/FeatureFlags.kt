@@ -123,7 +123,7 @@ enum class FeatureFlags(
         key = "feature.slash_command",
         title = "Parse slash commands in the message composer",
         description = "Allow parsing slash commands in the message composer and perform action.",
-        defaultValue = { false },
+        defaultValue = { true },
         isFinished = false,
     ),
     AutomaticBackPagination(

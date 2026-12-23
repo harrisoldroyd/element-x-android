@@ -9,13 +9,17 @@
 package io.element.android.features.messages.impl.messagecomposer
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -28,6 +32,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.features.messages.api.timeline.voicemessages.composer.VoiceMessageComposerEvent
@@ -39,8 +44,11 @@ import io.element.android.libraries.androidutils.ui.showKeyboard
 import io.element.android.libraries.designsystem.components.async.AsyncActionView
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.features.messages.impl.R
 import io.element.android.libraries.textcomposer.TextComposer
 import io.element.android.libraries.textcomposer.model.Suggestion
+import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.textcomposer.model.VoiceMessagePlayerEvent
 import io.element.android.libraries.textcomposer.model.VoiceMessageRecorderEvent
 import kotlinx.coroutines.flow.first
@@ -117,6 +125,27 @@ internal fun MessageComposerView(
 
     val onVoicePlayerEvent = { event: VoiceMessagePlayerEvent ->
         voiceMessageState.eventSink(VoiceMessageComposerEvent.PlayerEvent(event))
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+    ) {
+        TextButton(
+            onClick = {
+                coroutineScope.launch {
+                    when (val editorState = state.textEditorState) {
+                        is TextEditorState.Markdown -> editorState.state.insertText("/")
+                        is TextEditorState.Rich -> editorState.richTextEditorState.setMarkdown("/")
+                    }
+                    state.textEditorState.requestFocus()
+                    view.showKeyboard()
+                }
+            },
+            enabled = state.textEditorState.isEmpty(),
+        ) {
+            Text(text = stringResource(R.string.screen_message_composer_commands))
+        }
     }
 
     TextComposer(
@@ -205,6 +234,11 @@ private fun rememberEmojiPickerKeyboardToggle(state: MessageComposerState): () -
             view.hideKeyboard()
         }
     }
+}
+
+private fun TextEditorState.isEmpty(): Boolean = when (this) {
+    is TextEditorState.Markdown -> state.text.value().isEmpty()
+    is TextEditorState.Rich -> richTextEditorState.messageHtml.isEmpty()
 }
 
 @PreviewsDayNight

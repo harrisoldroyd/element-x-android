@@ -61,7 +61,7 @@ import io.element.android.libraries.androidutils.throttler.FirstThrottler
 import io.element.android.libraries.designsystem.hx.HxControl
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
-import io.element.android.libraries.designsystem.theme.components.FloatingActionButton
+import io.element.android.libraries.designsystem.theme.components.Button
 import io.element.android.libraries.designsystem.theme.components.HorizontalFloatingToolbar
 import io.element.android.libraries.designsystem.theme.components.HorizontalFloatingToolbarItem
 import io.element.android.libraries.designsystem.theme.components.HorizontalFloatingToolbarSeparator
@@ -267,15 +267,14 @@ private fun HomeScaffold(
                 },
                 floatingActionButton = {
                     when (state.currentHomeNavigationBarItem) {
-                        HomeNavigationBarItem.Chats -> {
-                            HomeFloatingActionButton(onStartChatClick, CommonStrings.action_create_room)
-                        }
+                        HomeNavigationBarItem.Chats,
+                        HomeNavigationBarItem.Hq -> Unit
                         HomeNavigationBarItem.Spaces -> {
                             HomeFloatingActionButton(onCreateSpaceClick, CommonStrings.action_create_space)
                         }
-                        HomeNavigationBarItem.Hq -> Unit
                     }
                 },
+                onNewChatClick = onStartChatClick,
                 hqBadgeCount = hqPendingBadgeCount,
                 totalUnreadCount = state.totalUnreadCount.toInt(),
             )
@@ -363,12 +362,11 @@ private fun HomeFloatingActionButton(
     contentDescription: Int,
     modifier: Modifier = Modifier,
 ) {
-    FloatingActionButton(onClick = onClick, modifier = modifier) {
-        Icon(
-            imageVector = CompoundIcons.Plus(),
-            contentDescription = stringResource(id = contentDescription),
-        )
-    }
+    Button(
+        text = stringResource(id = contentDescription),
+        onClick = onClick,
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -377,14 +375,22 @@ private fun HomeBottomBar(
     hqBadgeCount: Int,
     currentHomeNavigationBarItem: HomeNavigationBarItem,
     onItemClick: (HomeNavigationBarItem) -> Unit,
+    onNewChatClick: () -> Unit,
     modifier: Modifier = Modifier,
     floatingActionButton: (@Composable () -> Unit)?,
 ) {
     HorizontalFloatingToolbar(
-        floatingActionButton = if (currentHomeNavigationBarItem == HomeNavigationBarItem.Hq) null else floatingActionButton,
+        floatingActionButton = if (currentHomeNavigationBarItem == HomeNavigationBarItem.Spaces) floatingActionButton else null,
         modifier = modifier
             .zIndex(1f),
     ) {
+        if (currentHomeNavigationBarItem == HomeNavigationBarItem.Chats) {
+            Button(
+                text = stringResource(R.string.screen_home_new_chat),
+                onClick = onNewChatClick,
+            )
+            HorizontalFloatingToolbarSeparator()
+        }
         HomeNavigationBarItem.entries.forEachIndexed { index, item ->
             if (index > 0) {
                 HorizontalFloatingToolbarSeparator()
