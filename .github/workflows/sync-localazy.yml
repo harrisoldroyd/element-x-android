@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup build environment
-        uses: $/.github/actions/setup-build
+        uses: ./.github/actions/setup-build
         with:
           python-version: 3.15
       - name: Setup Localazy

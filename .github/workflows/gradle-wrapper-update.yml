@@ -17,7 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup build environment
-        uses: $/.github/actions/setup-build
+        uses: ./.github/actions/setup-build
         with:
           setup-gradle: 'false'
       - name: Update Gradle Wrapper

@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup build environment
-        uses: $/.github/actions/setup-build
+        uses: ./.github/actions/setup-build
         with:
           free-disk-space: 'true'
       - name: ⚙️ Run unit tests, debug and release
@@ -57,7 +57,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup build environment
-        uses: $/.github/actions/setup-build
+        uses: ./.github/actions/setup-build
       - name: Dependency analysis
         # The OWASP dependency check plugin does not support the configuration cache, which project isolation requires.
         run: ./gradlew dependencyCheckAnalyze $CI_GRADLE_ARG_PROPERTIES --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false

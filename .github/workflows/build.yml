@@ -38,7 +38,7 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}
           persist-credentials: false
       - name: Setup build environment
-        uses: $/.github/actions/setup-build
+        uses: ./.github/actions/setup-build
         with:
           free-disk-space: 'true'
           # Only this job writes the Gradle cache on develop, see the setup-build action
