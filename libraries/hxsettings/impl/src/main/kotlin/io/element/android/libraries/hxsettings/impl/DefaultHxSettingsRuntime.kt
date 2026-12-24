@@ -9,7 +9,6 @@ package io.element.android.libraries.hxsettings.impl
 import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import io.element.android.features.networkmonitor.api.NetworkMonitor
@@ -53,7 +52,6 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
-@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<HxSettingsRepositoryFactory>())
 class DefaultHxSettingsRepositoryFactory(
@@ -73,7 +71,6 @@ class DefaultHxSettingsRepositoryFactory(
     }
 }
 
-@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<HxActiveSettings>())
 class DefaultHxActiveSettings(
@@ -105,7 +102,6 @@ class DefaultHxActiveSettings(
     }
 }
 
-@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<HxSettingsSyncManager>())
 class DefaultHxSettingsSyncManager(
