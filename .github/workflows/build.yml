@@ -88,6 +88,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Compile release sources
         if: ${{ matrix.variant == 'release' }}
+        # CI checks the release build but never distributes this debug-signed artifact.
+        env:
+          HX_ANDROID_KEYID: androiddebugkey
+          HX_ANDROID_KEYPASSWORD: android
+          HX_ANDROID_STOREFILE: ${{ github.workspace }}/app/signature/debug.keystore
+          HX_ANDROID_STOREPASSWORD: android
         # Keep 2 separate invocations: when a requested task contains "bundle", the ABI splits and the universal APK are disabled
         # (see app/build.gradle.kts), and the universal APK is needed by the aapt dump below.
         run: |
