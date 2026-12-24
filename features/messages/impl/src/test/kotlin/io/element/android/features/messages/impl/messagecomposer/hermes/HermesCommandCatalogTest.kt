@@ -64,6 +64,7 @@ class HermesCommandCatalogTest : RobolectricTest() {
 
         assertThat(HermesCommandCatalog.suggestions(commands, null)).isEmpty()
         assertThat(HermesCommandCatalog.suggestions(commands, "")).hasSize(6)
+        assertThat(HermesCommandCatalog.suggestions(commands, "Ne")).containsExactlyElementsIn(commands.take(5)).inOrder()
         assertThat(HermesCommandCatalog.suggestions(commands, "ne"))
             .containsExactly(
                 HermesCommand("neon", "Neon"),
