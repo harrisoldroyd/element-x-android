@@ -60,10 +60,9 @@ class HxControlTest {
     @Test
     fun `theme apply javascript passes theme accent and embed`() {
         val script = HxControl.themeApplyJavascript(isDark = false, accentColorInt = 0xFF0DBD8B.toInt())
-        assertThat(script).contains("\"theme\":\"light\"")
-        assertThat(script).contains("\"accent\":\"#0DBD8B\"")
-        assertThat(script).contains("\"embed\":true")
-        assertThat(script).startsWith("window.__hqApplyTheme")
+        assertThat(script).isEqualTo(
+            """window.__hqApplyTheme && window.__hqApplyTheme({"theme":"light","accent":"#0DBD8B","embed":true})"""
+        )
     }
 
     @Test

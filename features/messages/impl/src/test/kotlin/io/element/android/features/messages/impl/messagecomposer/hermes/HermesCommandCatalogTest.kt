@@ -112,9 +112,21 @@ class HermesCommandCatalogTest : RobolectricTest() {
         ).isNull()
         assertRejected(json, eventSender = "@other:example.org", requestId = REQUEST_ID)
         assertRejected(json, eventSender = REQUESTER, requestId = REQUEST_ID)
-        assertRejected(json.replace("\"requester\":\"$REQUESTER\"", "\"requester\":\"@other:example.org\""), BOT, REQUEST_ID)
-        assertRejected(json.replace("\"version\":1", "\"version\":2"), BOT, REQUEST_ID)
-        assertRejected(json.replace("\"version\":1", "\"version\":\"1\""), BOT, REQUEST_ID)
+        assertRejected(
+            json.replace(""""requester":"$REQUESTER"""", """"requester":"@other:example.org""""),
+            BOT,
+            REQUEST_ID,
+        )
+        assertRejected(
+            json.replace(""""version":1""", """"version":2"""),
+            BOT,
+            REQUEST_ID,
+        )
+        assertRejected(
+            json.replace(""""version":1""", """"version":"1""""),
+            BOT,
+            REQUEST_ID,
+        )
         assertRejected(
             """{"type":"m.room.encrypted","sender":"$BOT","content":{"ciphertext":"hidden"}}""",
             BOT,
@@ -134,10 +146,12 @@ class HermesCommandCatalogTest : RobolectricTest() {
             sender = BOT,
             requestId = REQUEST_ID,
             requester = REQUESTER,
-            commands = """[
-                {"name":"!bad","description":"Bad prefix","parameters":{}},
-                {"name":"3-statement-model","description":"Model","parameters":{}}
-            ]""",
+            commands = """
+                [
+                    {"name":"!bad","description":"Bad prefix","parameters":{}},
+                    {"name":"3-statement-model","description":"Model","parameters":{}}
+                ]
+            """.trimIndent(),
         )
 
         assertThat(
@@ -155,7 +169,18 @@ class HermesCommandCatalogTest : RobolectricTest() {
     fun `response rejects invalid json without throwing`() {
         assertRejected("{", BOT, REQUEST_ID)
         assertRejected(
-            """{"type":"$HERMES_CATALOG_RESPONSE_EVENT","sender":"$BOT","content":{"version":1,"request_id":"$REQUEST_ID","requester":"$REQUESTER","commands":{}}}""",
+            """
+                {
+                    "type":"$HERMES_CATALOG_RESPONSE_EVENT",
+                    "sender":"$BOT",
+                    "content":{
+                        "version":1,
+                        "request_id":"$REQUEST_ID",
+                        "requester":"$REQUESTER",
+                        "commands":{}
+                    }
+                }
+            """.trimIndent(),
             BOT,
             REQUEST_ID,
         )

@@ -41,7 +41,7 @@ class DefaultHxSettingsRuntimeTest {
         override suspend fun getLatestSession(): SessionData? {
             if (failuresRemaining > 0) {
                 failuresRemaining -= 1
-                throw IllegalStateException("session storage unavailable")
+                error("session storage unavailable")
             }
             return latest
         }

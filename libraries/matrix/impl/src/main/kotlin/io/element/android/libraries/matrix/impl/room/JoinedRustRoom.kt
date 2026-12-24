@@ -320,8 +320,7 @@ class JoinedRustRoom(
     override suspend fun sendRawRoomEvent(eventType: String, contentJson: String): Result<Unit> = withContext(roomDispatcher) {
         runCatchingExceptions {
             innerRoom.sendRaw(eventType, contentJson, null)
-            Unit
-        }
+        }.map { }
     }
 
     override suspend fun typingNotice(isTyping: Boolean) = withContext(roomDispatcher) {

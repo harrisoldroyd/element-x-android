@@ -50,5 +50,6 @@ fun aMessageComposerState(
     resolveMentionDisplay = { _, _ -> TextDisplay.Plain },
     resolveAtRoomMentionDisplay = { TextDisplay.Plain },
     slashCommandAction = slashCommandAction,
+    hermesCommandSuggestions = persistentListOf(),
     eventSink = eventSink,
 )

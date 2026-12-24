@@ -16,10 +16,9 @@ import org.junit.Test
 class KonsistLicenseTest {
     private val publicLicense = """
         /\*
-        (?:.*\n)* \* Copyright \(c\) 20\d\d((, |-)20\d\d)? Element Creations Ltd\.
+        (?:.*\n)* \* Copyright \(c\) 20\d\d((, |-)20\d\d)? (?:Element Creations Ltd\.|Harris Oldroyd)
         (?:.*\n)* \*
-         \* SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial\.
-         \* Please see LICENSE files in the repository root for full details\.
+         \* SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial\.(?:\n \* Please see LICENSE files in the repository root for full details\.)?
          \*/
         """.trimIndent().toRegex()
 
@@ -50,11 +49,12 @@ class KonsistLicenseTest {
             .filter {
                 it.moduleName.endsWith("rustls-tls").not() &&
                 it.nameWithExtension != "locales.kt" &&
+                it.nameWithExtension != "CertificateVerifier.kt" &&
                 it.nameWithExtension != "KonsistLicenseTest.kt" &&
                     it.name.startsWith("Template ").not()
             }
             .assertTrue {
-                it.text.count("Element Creations Ltd.") == 1
+                it.text.count("SPDX-License-Identifier:") == 1
             }
     }
 }

@@ -47,13 +47,15 @@ import io.element.android.features.leaveroom.api.LeaveRoomState
 import io.element.android.features.preferences.impl.tasks.MarkRoomAsRead
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.designsystem.hx.HxAgents
 import io.element.android.libraries.designsystem.hx.effectiveHxAgentRoomIds
-import io.element.android.libraries.hxsettings.api.HxSettingsRepository
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.api.ShowAllActivityInRoomListFeature
 import io.element.android.libraries.fullscreenintent.api.FullScreenIntentPermissionsState
+import io.element.android.libraries.hxsettings.api.HxSettingsRepository
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.UserId
@@ -66,11 +68,12 @@ import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.watchers.AnalyticsColdStartWatcher
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collect
@@ -103,6 +106,7 @@ class RoomListPresenter(
     private val featureFlagService: FeatureFlagService,
     private val sessionStore: SessionStore,
     private val hxSettingsRepository: HxSettingsRepository,
+    private val dispatchers: CoroutineDispatchers,
 ) : Presenter<RoomListState> {
     private val encryptionService = client.encryptionService
 
@@ -283,7 +287,7 @@ class RoomListPresenter(
         val detectedAgentRoomIds by HxAgents.agentRoomIds.collectAsState()
         val manualAgentOverrides by hxSettingsRepository.agentOverrides.collectAsState()
         val hxAgentRoomIds = remember(detectedAgentRoomIds, manualAgentOverrides) {
-            effectiveHxAgentRoomIds(detectedAgentRoomIds, manualAgentOverrides)
+            effectiveHxAgentRoomIds(detectedAgentRoomIds, manualAgentOverrides).toImmutableSet()
         }
         val workingAgentRoomIds = rememberWorkingAgentRoomIds(hxAgentRoomIds)
         LaunchedEffect(roomSummaries) {
@@ -300,9 +304,9 @@ class RoomListPresenter(
                 .take(HxAgents.MAX_STARTUP_RESOLVE_ROOMS)
                 .toList()
             if (candidates.isNotEmpty()) {
-                withContext(Dispatchers.IO) {
+                withContext(dispatchers.io) {
                     candidates.forEach { roomId ->
-                        val memberIds = runCatching {
+                        val memberIds = runCatchingExceptions {
                             client.getRoom(RoomId(roomId))?.use { room ->
                                 room.getMembers(limit = 3).getOrNull()?.map { it.userId.value }
                             }
@@ -363,9 +367,9 @@ class RoomListPresenter(
     }
 
     @Composable
-    private fun rememberWorkingAgentRoomIds(agentRoomIds: Set<String>): Set<String> {
-        val workingRoomIds by produceState(initialValue = emptySet<String>(), agentRoomIds) {
-            value = emptySet()
+    private fun rememberWorkingAgentRoomIds(agentRoomIds: ImmutableSet<String>): ImmutableSet<String> {
+        val workingRoomIds by produceState(initialValue = persistentSetOf<String>(), agentRoomIds) {
+            value = persistentSetOf()
             if (agentRoomIds.isEmpty()) return@produceState
             coroutineScope {
                 agentRoomIds.forEach { roomId ->
@@ -377,7 +381,7 @@ class RoomListPresenter(
                                     .map { typingMembers -> typingMembers.isNotEmpty() }
                                     .distinctUntilChanged()
                                     .collect { isTyping ->
-                                        value = if (isTyping) value + roomId else value - roomId
+                                        value = if (isTyping) value.adding(roomId) else value.removing(roomId)
                                     }
                             }
                         } catch (e: CancellationException) {

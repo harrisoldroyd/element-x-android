@@ -38,11 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.designsystem.hx.HxControl
 import io.element.android.libraries.designsystem.hx.HxControlBridge
 import io.element.android.libraries.designsystem.hx.LocalHxCustomisation
@@ -241,5 +241,5 @@ private fun openExternally(context: Context, uri: Uri) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
-    runCatching { context.startActivity(intent) }
+    runCatchingExceptions { context.startActivity(intent) }
 }

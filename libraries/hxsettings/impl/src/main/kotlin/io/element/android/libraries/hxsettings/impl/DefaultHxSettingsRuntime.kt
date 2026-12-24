@@ -75,7 +75,7 @@ class DefaultHxSettingsRepositoryFactory @Inject constructor(
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<HxActiveSettings>())
 class DefaultHxActiveSettings @Inject constructor(
-    private val sessionStore: SessionStore,
+    sessionStore: SessionStore,
     private val repositoryFactory: HxSettingsRepositoryFactory,
     dispatchers: CoroutineDispatchers,
 ) : HxActiveSettings {
@@ -145,9 +145,9 @@ class DefaultHxSettingsSyncManager @Inject constructor(
                                 } else {
                                     merge(
                                         flowOf(Unit),
-                                        repository.pendingWrites.filter { it }.map { Unit },
+                                        repository.pendingWrites.filter { it }.map { },
                                         repository.syncRequests,
-                                        matrixClient.syncService.syncState.map { Unit },
+                                        matrixClient.syncService.syncState.map { },
                                         periodicPolls(),
                                     )
                                 }

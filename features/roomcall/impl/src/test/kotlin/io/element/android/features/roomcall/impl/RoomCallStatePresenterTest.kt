@@ -17,7 +17,6 @@ import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.designsystem.hx.HxAgents
 import io.element.android.libraries.hxsettings.api.InMemoryHxSettingsRepository
 import io.element.android.libraries.matrix.api.MatrixClient
-import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
@@ -25,6 +24,7 @@ import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.room.CallIntentConsensus
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.StateEventType
+import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
@@ -51,6 +51,7 @@ class RoomCallStatePresenterTest {
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(false),
+                getMembersResult = { Result.success(emptyList()) },
             )
         )
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
@@ -72,6 +73,7 @@ class RoomCallStatePresenterTest {
             baseRoom = FakeBaseRoom(
                 initialRoomInfo = aRoomInfo(isDm = true, activeMembersCount = 1, joinedMembersCount = 1),
                 roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.success(emptyList()) },
             )
         )
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
@@ -91,6 +93,7 @@ class RoomCallStatePresenterTest {
         val baseRoom = FakeBaseRoom(
             initialRoomInfo = aRoomInfo(isDm = true, activeMembersCount = 1, joinedMembersCount = 1),
             roomPermissions = roomPermissions(true),
+            getMembersResult = { Result.success(emptyList()) },
         )
         val room = FakeJoinedRoom(baseRoom = baseRoom)
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
@@ -108,6 +111,7 @@ class RoomCallStatePresenterTest {
             baseRoom = FakeBaseRoom(
                 initialRoomInfo = aRoomInfo(isDm = true, activeMembersCount = 2, joinedMembersCount = 1),
                 roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.success(emptyList()) },
             )
         )
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
@@ -122,6 +126,7 @@ class RoomCallStatePresenterTest {
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(false),
+                getMembersResult = { Result.success(emptyList()) },
             )
         )
         val presenter = createRoomCallStatePresenter(
@@ -141,6 +146,7 @@ class RoomCallStatePresenterTest {
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.success(emptyList()) },
             )
         )
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
@@ -162,6 +168,7 @@ class RoomCallStatePresenterTest {
             baseRoom = FakeBaseRoom(
                 initialRoomInfo = aRoomInfo(isDm = true, joinedMembersCount = 2),
                 roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.success(emptyList()) },
             )
         )
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
@@ -183,6 +190,7 @@ class RoomCallStatePresenterTest {
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(false),
                 initialRoomInfo = aRoomInfo(hasRoomCall = true),
+                getMembersResult = { Result.success(emptyList()) },
             )
         )
         val presenter = createRoomCallStatePresenter(joinedRoom = room)
@@ -204,6 +212,7 @@ class RoomCallStatePresenterTest {
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.success(emptyList()) },
             ).apply {
                 givenRoomInfo(
                     aRoomInfo(
@@ -232,6 +241,7 @@ class RoomCallStatePresenterTest {
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.success(emptyList()) },
             ).apply {
                 givenRoomInfo(
                     aRoomInfo(
@@ -263,6 +273,7 @@ class RoomCallStatePresenterTest {
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.success(emptyList()) },
             ).apply {
                 givenRoomInfo(
                     aRoomInfo(
@@ -295,6 +306,7 @@ class RoomCallStatePresenterTest {
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.success(emptyList()) },
             ).apply {
                 givenRoomInfo(
                     aRoomInfo(
@@ -326,6 +338,7 @@ class RoomCallStatePresenterTest {
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.success(emptyList()) },
             ).apply {
                 givenRoomInfo(
                     aRoomInfo(
@@ -357,6 +370,7 @@ class RoomCallStatePresenterTest {
         val room = FakeJoinedRoom(
             baseRoom = FakeBaseRoom(
                 roomPermissions = roomPermissions(true),
+                getMembersResult = { Result.success(emptyList()) },
             ).apply {
                 givenRoomInfo(
                     aRoomInfo(

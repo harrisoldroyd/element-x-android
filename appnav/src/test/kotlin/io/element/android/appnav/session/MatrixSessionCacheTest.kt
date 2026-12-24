@@ -13,11 +13,11 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.features.migration.api.AppMigrationRunner
 import io.element.android.features.migration.test.FakeAppMigrationRunner
 import io.element.android.features.networkmonitor.test.FakeNetworkMonitor
+import io.element.android.libraries.hxsettings.api.HxSettingsSyncManager
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.test.A_SESSION_ID
 import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.auth.FakeMatrixAuthenticationService
-import io.element.android.libraries.hxsettings.api.HxSettingsSyncManager
 import io.element.android.services.analytics.test.FakeAnalyticsService
 import io.element.android.services.appnavstate.test.FakeAppForegroundStateService
 import io.element.android.tests.testutils.testCoroutineDispatchers

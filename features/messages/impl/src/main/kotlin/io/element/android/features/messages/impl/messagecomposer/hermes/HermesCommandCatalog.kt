@@ -102,18 +102,19 @@ internal object HermesCommandCatalog {
         val commands = ArrayList<HermesCommand>(length())
         val names = HashSet<String>(length())
         for (index in 0 until length()) {
-            val item = optJSONObject(index) ?: continue
-            val name = item.optString("name")
-            val description = item.optString("description")
-            if (!name.matches(CommandNamePattern) ||
-                !item.has("parameters") ||
-                item.opt("parameters") == JSONObject.NULL ||
-                description.isBlank() ||
-                !names.add(name)
-            ) {
-                continue
+            val item = optJSONObject(index)
+            if (item != null) {
+                val name = item.optString("name")
+                val description = item.optString("description")
+                val hasParameters = item.has("parameters") && item.opt("parameters") != JSONObject.NULL
+                val hasValidName = name.matches(CommandNamePattern)
+                val hasDescription = description.isNotBlank()
+                if (hasValidName && hasParameters && hasDescription) {
+                    if (names.add(name)) {
+                        commands += HermesCommand(name, description)
+                    }
+                }
             }
-            commands += HermesCommand(name, description)
         }
         return commands.takeIf { it.isNotEmpty() || length() == 0 }
     }

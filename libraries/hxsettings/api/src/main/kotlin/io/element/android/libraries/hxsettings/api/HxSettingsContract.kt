@@ -98,7 +98,8 @@ data class HxAppearance(
 
     fun maxCounter(): Long =
         listOfNotNull(accentColor, sentBubbleColor, receivedBubbleColor, bubbleRadius)
-            .maxOfOrNull { it.stamp.counter } ?: 0L
+            .maxOfOrNull { it.stamp.counter }
+            ?: 0L
 }
 
 data class HxPinEntry(
@@ -139,7 +140,7 @@ sealed interface HxParseResult<out T> {
 }
 
 private class HxUnsupportedSchemaException(val schema: Long) : Exception("Unsupported schema $schema")
-private class HxMalformedException(message: String) : Exception(message)
+private class HxMalformedException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 private fun parseStamp(element: JsonElement?): HxStamp {
     val array = element as? JsonArray ?: throw HxMalformedException("stamp is not an array")
@@ -161,7 +162,7 @@ private fun parseRoot(raw: String): JsonObject {
     val element = try {
         Json.parseToJsonElement(raw)
     } catch (e: Exception) {
-        throw HxMalformedException("invalid JSON: ${e.message}")
+        throw HxMalformedException("invalid JSON: ${e.message}", e)
     }
     val obj = element as? JsonObject ?: throw HxMalformedException("root is not an object")
     val schemaPrimitive = obj["schema"] as? JsonPrimitive ?: throw HxMalformedException("missing schema")
@@ -196,7 +197,7 @@ private fun <T> parseStamped(
         throw HxMalformedException("$name is missing value or stamp")
     }
     val stamp = parseStamp(entry["stamp"])
-    val value = parseValue(entry["value"]!!)
+    val value = parseValue(entry.getValue("value"))
     return HxStamped(value = value, stamp = stamp)
 }
 
@@ -252,7 +253,7 @@ fun parseHxAgentOverrides(raw: String?): HxParseResult<HxAgentOverrides> = parse
         if (!entry.containsKey("value") || !entry.containsKey("stamp")) {
             throw HxMalformedException("override entry is missing value or stamp")
         }
-        val valueElementInner = entry["value"]!!
+        val valueElementInner = entry.getValue("value")
         val value = when {
             valueElementInner is JsonNull -> null
             else -> {
@@ -409,8 +410,8 @@ data class HxLegacySnapshot(
     val agentOverrides: Map<String, Boolean>? = null,
 ) {
     val isEmpty: Boolean
-        get() = (appearance?.isEmpty ?: true) &&
-            (pins?.isEmpty ?: true) &&
+        get() = appearance?.isEmpty ?: true &&
+            pins?.isEmpty ?: true &&
             agentOverrides.isNullOrEmpty()
 }
 

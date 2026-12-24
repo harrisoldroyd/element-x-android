@@ -9,14 +9,11 @@ package io.element.android.libraries.hxsettings.impl
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.hxsettings.api.HxAccountDataSource
 import io.element.android.libraries.hxsettings.api.HxAgentOverride
-import io.element.android.libraries.hxsettings.api.HxAgentOverrides
-import io.element.android.libraries.hxsettings.api.HxAppearance
 import io.element.android.libraries.hxsettings.api.HxLegacyAppearance
 import io.element.android.libraries.hxsettings.api.HxLegacyPins
 import io.element.android.libraries.hxsettings.api.HxLegacySnapshot
 import io.element.android.libraries.hxsettings.api.HxParseResult
 import io.element.android.libraries.hxsettings.api.HxPinEntry
-import io.element.android.libraries.hxsettings.api.HxPins
 import io.element.android.libraries.hxsettings.api.HxSettingsContract
 import io.element.android.libraries.hxsettings.api.HxStamp
 import io.element.android.libraries.hxsettings.api.HxStamped
@@ -41,7 +38,7 @@ class DefaultHxSettingsRepositoryTest {
         }
     }
 
-    private class FakeLegacySource(var snapshot: HxLegacySnapshot = HxLegacySnapshot()) : HxLegacySource {
+    private class FakeHxLegacySource(var snapshot: HxLegacySnapshot = HxLegacySnapshot()) : HxLegacySource {
         var clearCount = 0
         override fun read(): HxLegacySnapshot = snapshot
         override fun clear() {
@@ -50,18 +47,18 @@ class DefaultHxSettingsRepositoryTest {
         }
     }
 
-    private class FakeClaimStore(var claim: HxLegacyClaim = HxLegacyClaim()) : HxLegacyClaimStore {
+    private class FakeHxLegacyClaimStore(var claim: HxLegacyClaim = HxLegacyClaim()) : HxLegacyClaimStore {
         var failWrites = false
         var failWhenCopied = false
         override fun read(): HxLegacyClaim = claim
         override fun write(claim: HxLegacyClaim): Boolean {
-            if (failWrites || (failWhenCopied && claim.copied)) return false
+            if (failWrites || failWhenCopied && claim.copied) return false
             this.claim = claim
             return true
         }
     }
 
-    private class FakeAccountDataSource(
+    private class FakeHxAccountDataSource(
         val data: MutableMap<String, String?> = mutableMapOf(),
     ) : HxAccountDataSource {
         var failReads = false
@@ -100,8 +97,8 @@ class DefaultHxSettingsRepositoryTest {
     private fun createRepository(
         userId: String = "@alice:example.org",
         store: InMemoryLocalStore = InMemoryLocalStore(),
-        claimStore: FakeClaimStore = FakeClaimStore(),
-        legacySource: FakeLegacySource = FakeLegacySource(),
+        claimStore: FakeHxLegacyClaimStore = FakeHxLegacyClaimStore(),
+        legacySource: FakeHxLegacySource = FakeHxLegacySource(),
     ) = DefaultHxSettingsRepository(
         sessionUserId = userId,
         store = store,
@@ -139,7 +136,7 @@ class DefaultHxSettingsRepositoryTest {
 
     @Test
     fun `offline write failure retries and uploads all three documents`() = runTest {
-        val source = FakeAccountDataSource().apply { failWrites = true }
+        val source = FakeHxAccountDataSource().apply { failWrites = true }
         val repository = createRepository()
         repository.setAccentColor("#0DBD8B")
         repository.setPinned("!a:example.org", true)
@@ -170,7 +167,7 @@ class DefaultHxSettingsRepositoryTest {
 
     @Test
     fun `successful upload waits for echo and does not blindly re-upload stale cache`() = runTest {
-        val source = FakeAccountDataSource().apply { updateOnSet = false }
+        val source = FakeHxAccountDataSource().apply { updateOnSet = false }
         val repository = createRepository()
         repository.setAccentColor("#0DBD8B")
 
@@ -195,7 +192,7 @@ class DefaultHxSettingsRepositoryTest {
 
     @Test
     fun `echo grace expiry repairs a lost upload`() = runTest {
-        val source = FakeAccountDataSource().apply { updateOnSet = false }
+        val source = FakeHxAccountDataSource().apply { updateOnSet = false }
         val repository = createRepository()
         repository.setAccentColor("#0DBD8B")
         repository.syncWithRemote(source)
@@ -211,7 +208,7 @@ class DefaultHxSettingsRepositoryTest {
     @Test
     fun `malformed or newer remote schema is never overwritten`() = runTest {
         val newer = """{"schema":2,"accentColor":{"value":"#000000","stamp":[1,"future"]}}"""
-        val source = FakeAccountDataSource(mutableMapOf(HxSettingsContract.EVENT_TYPE_APPEARANCE to newer))
+        val source = FakeHxAccountDataSource(mutableMapOf(HxSettingsContract.EVENT_TYPE_APPEARANCE to newer))
         val repository = createRepository()
         repository.setAccentColor("#0DBD8B")
 
@@ -225,7 +222,7 @@ class DefaultHxSettingsRepositoryTest {
 
     @Test
     fun `remote read failure leaves local pending`() = runTest {
-        val source = FakeAccountDataSource().apply { failReads = true }
+        val source = FakeHxAccountDataSource().apply { failReads = true }
         val repository = createRepository()
         repository.setAccentColor("#0DBD8B")
 
@@ -246,7 +243,7 @@ class DefaultHxSettingsRepositoryTest {
               }
             }
         """.trimIndent()
-        val source = FakeAccountDataSource(mutableMapOf(HxSettingsContract.EVENT_TYPE_PINS to remote))
+        val source = FakeHxAccountDataSource(mutableMapOf(HxSettingsContract.EVENT_TYPE_PINS to remote))
         val repository = createRepository()
         repository.setPinned("!c:example.org", true)
 
@@ -267,9 +264,9 @@ class DefaultHxSettingsRepositoryTest {
             pins = HxLegacyPins(ordered = listOf("!p1:example.org", "!p2:example.org")),
             agentOverrides = mapOf("!ai:example.org" to true, "!human:example.org" to false),
         )
-        val claimStore = FakeClaimStore()
+        val claimStore = FakeHxLegacyClaimStore()
         val store = InMemoryLocalStore()
-        val legacySource = FakeLegacySource(legacy)
+        val legacySource = FakeHxLegacySource(legacy)
         val repository = createRepository(store = store, claimStore = claimStore, legacySource = legacySource)
 
         repository.importLegacyIfOwner(allowClaim = true)
@@ -283,7 +280,7 @@ class DefaultHxSettingsRepositoryTest {
         assertThat(repository.agentOverrides.value).containsExactly("!ai:example.org", true, "!human:example.org", false)
         assertThat(repository.pendingWrites.value).isTrue()
 
-        val source = FakeAccountDataSource()
+        val source = FakeHxAccountDataSource()
         repository.syncWithRemote(source)
         val appearance = (parseHxAppearance(source.data[HxSettingsContract.EVENT_TYPE_APPEARANCE]) as HxParseResult.Valid).document
         assertThat(appearance.effectiveAccentColor()).isEqualTo("#112233")
@@ -298,10 +295,10 @@ class DefaultHxSettingsRepositoryTest {
 
     @Test
     fun `non-owner accounts never import legacy data`() = runTest {
-        val legacySource = FakeLegacySource(
+        val legacySource = FakeHxLegacySource(
             HxLegacySnapshot(pins = HxLegacyPins(ordered = listOf("!private:example.org")))
         )
-        val claimStore = FakeClaimStore(HxLegacyClaim(ownerUserId = "@alice:example.org", copied = false))
+        val claimStore = FakeHxLegacyClaimStore(HxLegacyClaim(ownerUserId = "@alice:example.org", copied = false))
         val repository = createRepository(
             userId = "@bob:example.org",
             claimStore = claimStore,
@@ -318,10 +315,10 @@ class DefaultHxSettingsRepositoryTest {
 
     @Test
     fun `unclaimed legacy data waits until an account is allowed to claim`() = runTest {
-        val legacySource = FakeLegacySource(
+        val legacySource = FakeHxLegacySource(
             HxLegacySnapshot(appearance = HxLegacyAppearance(accentColor = "#112233"))
         )
-        val claimStore = FakeClaimStore()
+        val claimStore = FakeHxLegacyClaimStore()
         val repository = createRepository(claimStore = claimStore, legacySource = legacySource)
 
         repository.importLegacyIfOwner(allowClaim = false)
@@ -361,7 +358,7 @@ class DefaultHxSettingsRepositoryTest {
               }
             }
         """.trimIndent()
-        val source = FakeAccountDataSource(
+        val source = FakeHxAccountDataSource(
             mutableMapOf(
                 HxSettingsContract.EVENT_TYPE_APPEARANCE to remoteAppearance,
                 HxSettingsContract.EVENT_TYPE_PINS to remotePins,
@@ -373,7 +370,7 @@ class DefaultHxSettingsRepositoryTest {
             pins = HxLegacyPins(ordered = listOf("!p1:example.org", "!p2:example.org")),
             agentOverrides = mapOf("!both:example.org" to true, "!ai:example.org" to true),
         )
-        val repository = createRepository(legacySource = FakeLegacySource(legacy))
+        val repository = createRepository(legacySource = FakeHxLegacySource(legacy))
         repository.importLegacyIfOwner(allowClaim = true)
 
         repository.syncWithRemote(source)
@@ -396,14 +393,14 @@ class DefaultHxSettingsRepositoryTest {
 
     @Test
     fun `unordered legacy pins wait for room list order before syncing`() = runTest {
-        val source = FakeAccountDataSource(
+        val source = FakeHxAccountDataSource(
             mutableMapOf(
                 HxSettingsContract.EVENT_TYPE_PINS to
                     """{"schema":1,"pins":{"!z:example.org":{"present":true,"stamp":[2,"remote"]}}}"""
             )
         )
         val legacy = HxLegacySnapshot(pins = HxLegacyPins(unordered = setOf("!a:example.org", "!b:example.org")))
-        val repository = createRepository(legacySource = FakeLegacySource(legacy))
+        val repository = createRepository(legacySource = FakeHxLegacySource(legacy))
         repository.importLegacyIfOwner(allowClaim = true)
 
         repository.syncWithRemote(source)
@@ -414,19 +411,21 @@ class DefaultHxSettingsRepositoryTest {
 
         repository.ensurePinOrder(listOf("!b:example.org", "!a:example.org"))
         assertThat(repository.pinnedRoomIdsOrdered.value)
-            .containsExactly("!b:example.org", "!a:example.org", "!z:example.org").inOrder()
+            .containsExactly("!b:example.org", "!a:example.org", "!z:example.org")
+            .inOrder()
 
         repository.syncWithRemote(source)
         val afterOrder = (parseHxPins(source.data[HxSettingsContract.EVENT_TYPE_PINS]) as HxParseResult.Valid).document
         assertThat(afterOrder.pinnedRoomIdsOrdered())
-            .containsExactly("!z:example.org", "!b:example.org", "!a:example.org").inOrder()
+            .containsExactly("!z:example.org", "!b:example.org", "!a:example.org")
+            .inOrder()
         assertThat(afterOrder.entries["!b:example.org"]?.stamp?.counter).isEqualTo(3L)
         assertThat(afterOrder.entries["!a:example.org"]?.stamp?.counter).isEqualTo(4L)
     }
 
     @Test
     fun `remote edit after sync wins by stamp and local edit gets a higher stamp`() = runTest {
-        val source = FakeAccountDataSource()
+        val source = FakeHxAccountDataSource()
         val repository = createRepository()
         repository.setAccentColor("#0DBD8B")
         repository.syncWithRemote(source)
@@ -449,7 +448,7 @@ class DefaultHxSettingsRepositoryTest {
 
     @Test
     fun `headless defaults and explicit null colors create tombstones`() = runTest {
-        val source = FakeAccountDataSource()
+        val source = FakeHxAccountDataSource()
         val repository = createRepository()
         repository.setAccentColor("#0DBD8B")
         repository.syncWithRemote(source)
@@ -468,8 +467,8 @@ class DefaultHxSettingsRepositoryTest {
     fun `legacy import retains legacy keys when account copy write fails and retries cleanly`() = runTest {
         val legacy = HxLegacySnapshot(appearance = HxLegacyAppearance(accentColor = "#112233"))
         val store = InMemoryLocalStore().apply { failWrites = true }
-        val claimStore = FakeClaimStore()
-        val legacySource = FakeLegacySource(legacy)
+        val claimStore = FakeHxLegacyClaimStore()
+        val legacySource = FakeHxLegacySource(legacy)
         val repository = createRepository(store = store, claimStore = claimStore, legacySource = legacySource)
 
         repository.importLegacyIfOwner(allowClaim = true)
@@ -493,8 +492,8 @@ class DefaultHxSettingsRepositoryTest {
     fun `legacy claim is not marked copied and legacy keys are kept until claim write succeeds`() = runTest {
         val legacy = HxLegacySnapshot(appearance = HxLegacyAppearance(accentColor = "#112233"))
         val store = InMemoryLocalStore()
-        val claimStore = FakeClaimStore().apply { failWhenCopied = true }
-        val legacySource = FakeLegacySource(legacy)
+        val claimStore = FakeHxLegacyClaimStore().apply { failWhenCopied = true }
+        val legacySource = FakeHxLegacySource(legacy)
         val repository = createRepository(store = store, claimStore = claimStore, legacySource = legacySource)
 
         repository.importLegacyIfOwner(allowClaim = true)
@@ -513,18 +512,24 @@ class DefaultHxSettingsRepositoryTest {
     }
 
     @Test
+    @Suppress("SuspendFunSwallowedCancellation") // This test verifies that cancellation is propagated.
     fun `migration stamps are durable before upload so cancellation cannot reuse a counter`() = runTest {
         val legacy = HxLegacySnapshot(appearance = HxLegacyAppearance(accentColor = "#FFFFFF"))
         val store = InMemoryLocalStore()
-        val repository = createRepository(store = store, legacySource = FakeLegacySource(legacy))
+        val repository = createRepository(store = store, legacySource = FakeHxLegacySource(legacy))
         repository.importLegacyIfOwner(allowClaim = true)
-        val source = FakeAccountDataSource().apply {
+        val source = FakeHxAccountDataSource().apply {
             throwAfterSetEventType = HxSettingsContract.EVENT_TYPE_APPEARANCE
         }
 
-        val result = runCatching { repository.syncWithRemote(source) }
+        val exception = try {
+            repository.syncWithRemote(source)
+            null
+        } catch (e: CancellationException) {
+            e
+        }
 
-        assertThat(result.exceptionOrNull()).isInstanceOf(CancellationException::class.java)
+        assertThat(exception).isInstanceOf(CancellationException::class.java)
         assertThat(source.data[HxSettingsContract.EVENT_TYPE_APPEARANCE]).isNotNull()
         assertThat(store.snapshot.clocks[HxDocument.APPEARANCE]).isEqualTo(1L)
 
@@ -542,7 +547,7 @@ class DefaultHxSettingsRepositoryTest {
     @Test
     fun `local edit persists and reconciles while sync network call is in flight`() = runTest {
         val gate = CompletableDeferred<Unit>()
-        val source = FakeAccountDataSource().apply { getGate = gate }
+        val source = FakeHxAccountDataSource().apply { getGate = gate }
         val repository = createRepository()
 
         val sync = async(Dispatchers.Unconfined) { repository.syncWithRemote(source) }
@@ -561,22 +566,24 @@ class DefaultHxSettingsRepositoryTest {
 
     @Test
     fun `pin order received before legacy import resolves immediately and syncs without another room emission`() = runTest {
-        val source = FakeAccountDataSource()
+        val source = FakeHxAccountDataSource()
         val legacy = HxLegacySnapshot(
             pins = HxLegacyPins(unordered = setOf("!a:example.org", "!b:example.org")),
         )
-        val repository = createRepository(legacySource = FakeLegacySource(legacy))
+        val repository = createRepository(legacySource = FakeHxLegacySource(legacy))
 
         repository.ensurePinOrder(listOf("!b:example.org", "!a:example.org"))
         assertThat(repository.pinnedRoomIdsOrdered.value).isEmpty()
 
         repository.importLegacyIfOwner(allowClaim = true)
         assertThat(repository.pinnedRoomIdsOrdered.value)
-            .containsExactly("!b:example.org", "!a:example.org").inOrder()
+            .containsExactly("!b:example.org", "!a:example.org")
+            .inOrder()
 
         repository.syncWithRemote(source)
         val uploaded = (parseHxPins(source.data[HxSettingsContract.EVENT_TYPE_PINS]) as HxParseResult.Valid).document
         assertThat(uploaded.pinnedRoomIdsOrdered())
-            .containsExactly("!b:example.org", "!a:example.org").inOrder()
+            .containsExactly("!b:example.org", "!a:example.org")
+            .inOrder()
     }
 }

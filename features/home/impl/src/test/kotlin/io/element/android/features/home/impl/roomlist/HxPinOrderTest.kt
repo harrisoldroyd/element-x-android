@@ -21,26 +21,32 @@ class HxPinOrderTest {
         val summaries = listOf(room("!a"), room("!b"), room("!c"), room("!d"))
 
         val ordered = summaries.sortedByHxPinOrder(listOf("!c", "!a"))
-        assertThat(ordered.map { it.roomId.value }).containsExactly("!c", "!a", "!b", "!d").inOrder()
+        assertThat(ordered.map { it.roomId.value })
+            .containsExactly("!c", "!a", "!b", "!d")
+            .inOrder()
 
         val activityChanged = listOf(room("!d"), room("!b"), room("!a"), room("!c"))
         assertThat(activityChanged.sortedByHxPinOrder(listOf("!c", "!a")).map { it.roomId.value })
-            .containsExactly("!c", "!a", "!d", "!b").inOrder()
+            .containsExactly("!c", "!a", "!d", "!b")
+            .inOrder()
     }
 
     @Test
     fun `new pin appends to the end of the pinned block`() {
         val summaries = listOf(room("!a"), room("!b"), room("!c"), room("!d"))
         assertThat(summaries.sortedByHxPinOrder(listOf("!c", "!a", "!d")).map { it.roomId.value })
-            .containsExactly("!c", "!a", "!d", "!b").inOrder()
+            .containsExactly("!c", "!a", "!d", "!b")
+            .inOrder()
     }
 
     @Test
     fun `unpinned room returns to its activity position below the pinned block`() {
         val summaries = listOf(room("!a"), room("!b"), room("!c"), room("!d"))
         assertThat(summaries.sortedByHxPinOrder(listOf("!a")).map { it.roomId.value })
-            .containsExactly("!a", "!b", "!c", "!d").inOrder()
+            .containsExactly("!a", "!b", "!c", "!d")
+            .inOrder()
         assertThat(summaries.sortedByHxPinOrder(listOf("!d")).map { it.roomId.value })
-            .containsExactly("!d", "!a", "!b", "!c").inOrder()
+            .containsExactly("!d", "!a", "!b", "!c")
+            .inOrder()
     }
 }

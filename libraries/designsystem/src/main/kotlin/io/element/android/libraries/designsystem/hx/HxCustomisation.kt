@@ -7,6 +7,8 @@
 package io.element.android.libraries.designsystem.hx
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +16,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -29,26 +34,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.SemanticColors
 import io.element.android.libraries.designsystem.components.preferences.PreferenceCategory
 import io.element.android.libraries.designsystem.components.preferences.PreferenceSlide
+import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.messageFromMeBackground
 import io.element.android.libraries.designsystem.theme.messageFromOtherBackground
-import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.hxsettings.api.HxAppearance
 import io.element.android.libraries.hxsettings.api.HxSettingsRepository
-import kotlin.math.pow
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
+import kotlin.math.pow
 
 /**
  * Fork-local appearance values (Element XX).
@@ -66,11 +65,16 @@ object HxCustomisation {
             const val DEFAULT_RADIUS_DP = 12f
         }
     }
-
 }
 
+/*
+ * These locals intentionally expose the customisation model, repository and swipe-driven alpha as
+ * composition-scoped design-system APIs consumed by theme and message UI across feature modules.
+ */
+@Suppress("CompositionLocalAllowlist")
 val LocalHxCustomisation = staticCompositionLocalOf { HxCustomisation.Values() }
 
+@Suppress("CompositionLocalAllowlist")
 val LocalHxSettingsRepository = staticCompositionLocalOf<HxSettingsRepository> { io.element.android.libraries.hxsettings.api.InMemoryHxSettingsRepository() }
 
 fun HxAppearance.toHxCustomisationValues(): HxCustomisation.Values = HxCustomisation.Values(
@@ -88,6 +92,7 @@ fun hxAccentColorInt(hexColor: String?): Int = parseHexColor(hexColor)?.toArgb()
  * Alpha multiplier for message timestamps: 0 hides them, 1 shows them.
  * Element XX drives it from the left-swipe gesture, so it is read in the draw phase.
  */
+@Suppress("CompositionLocalAllowlist")
 val LocalHxTimestampAlpha = staticCompositionLocalOf<() -> Float> { { 0f } }
 
 /** Blends [other] into this colour; 0 keeps this colour, 1 returns [other]. */
@@ -100,7 +105,6 @@ fun Color.mix(other: Color, fraction: Float): Color = Color(
 
 /** Element's stock accent, used when the user has not picked one. */
 const val HX_DEFAULT_ACCENT_INT: Int = 0xFF0DBD8B.toInt()
-
 
 /**
  * Re-tints every accent-family token to [accent] (Element's green by default).
@@ -203,12 +207,18 @@ fun parseHexColor(input: String?): Color? {
     }
 }
 
-fun Color.toHexString(): String = String.format("#%06X", 0xFFFFFF and android.graphics.Color.argb(
-    (alpha * 255f).toInt(), (red * 255f).toInt(), (green * 255f).toInt(), (blue * 255f).toInt()
-))
+fun Color.toHexString(): String = String.format(
+    "#%06X",
+    0xFFFFFF and android.graphics.Color.argb(
+        (alpha * 255f).toInt(),
+        (red * 255f).toInt(),
+        (green * 255f).toInt(),
+        (blue * 255f).toInt(),
+    ),
+)
 
 @Composable
-fun HxCustomisationSection(
+internal fun HxCustomisationSectionContent(
     modifier: Modifier = Modifier,
     repository: HxSettingsRepository = LocalHxSettingsRepository.current,
 ) {
@@ -249,11 +259,36 @@ fun HxCustomisationSection(
 
 /** Swatches offered in the colour picker. */
 private val HX_PALETTE: List<Color> = listOf(
-    Color(0xFF0DBD8B), Color(0xFF2DC26B), Color(0xFF7BC043), Color(0xFFC0CA33), Color(0xFFF6BF26), Color(0xFFF09300),
-    Color(0xFFE8710A), Color(0xFFE0453C), Color(0xFFD01884), Color(0xFFC33DA0), Color(0xFFA142F4), Color(0xFF7B1FA2),
-    Color(0xFF4A6CF7), Color(0xFF3E8EDE), Color(0xFF2196F3), Color(0xFF00ACC1), Color(0xFF009688), Color(0xFF607D8B),
-    Color(0xFF1E293B), Color(0xFF37474F), Color(0xFF546E7A), Color(0xFF78909C), Color(0xFF9E9E9E), Color(0xFFBDBDBD),
-    Color(0xFF5D4037), Color(0xFF8D6E63), Color(0xFFBCAAA4), Color(0xFFFF7043), Color(0xFFFF8A80), Color(0xFFE05A92),
+    Color(0xFF0DBD8B),
+    Color(0xFF2DC26B),
+    Color(0xFF7BC043),
+    Color(0xFFC0CA33),
+    Color(0xFFF6BF26),
+    Color(0xFFF09300),
+    Color(0xFFE8710A),
+    Color(0xFFE0453C),
+    Color(0xFFD01884),
+    Color(0xFFC33DA0),
+    Color(0xFFA142F4),
+    Color(0xFF7B1FA2),
+    Color(0xFF4A6CF7),
+    Color(0xFF3E8EDE),
+    Color(0xFF2196F3),
+    Color(0xFF00ACC1),
+    Color(0xFF009688),
+    Color(0xFF607D8B),
+    Color(0xFF1E293B),
+    Color(0xFF37474F),
+    Color(0xFF546E7A),
+    Color(0xFF78909C),
+    Color(0xFF9E9E9E),
+    Color(0xFFBDBDBD),
+    Color(0xFF5D4037),
+    Color(0xFF8D6E63),
+    Color(0xFFBCAAA4),
+    Color(0xFFFF7043),
+    Color(0xFFFF8A80),
+    Color(0xFFE05A92),
 )
 
 @Composable
@@ -373,7 +408,7 @@ private fun HxColorRow(
 /** Kept for values the palette does not carry; applies as soon as the hex is valid. */
 @Composable
 private fun HxHexField(current: Color?, onPick: (Color?) -> Unit) {
-    var text by remember(current) { mutableStateOf(current?.toHexString() ?: "") }
+    var text by remember(current) { mutableStateOf(current?.toHexString().orEmpty()) }
     TextField(
         value = text,
         onValueChange = { input ->

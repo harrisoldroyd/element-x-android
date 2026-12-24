@@ -133,83 +133,84 @@ internal fun MessageComposerView(
         voiceMessageState.eventSink(VoiceMessageComposerEvent.PlayerEvent(event))
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-    ) {
-        TextButton(
-            onClick = {
-                coroutineScope.launch {
-                    when (val editorState = state.textEditorState) {
-                        is TextEditorState.Markdown -> editorState.state.insertText("/")
-                        is TextEditorState.Rich -> editorState.richTextEditorState.setMarkdown("/")
-                    }
-                    state.textEditorState.requestFocus()
-                    view.showKeyboard()
-                }
-            },
-            enabled = state.textEditorState.isEmpty(),
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
         ) {
-            Text(text = stringResource(R.string.screen_message_composer_commands))
-        }
-    }
-
-    if (state.hermesCommandSuggestions.isNotEmpty()) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 224.dp),
-        ) {
-            items(state.hermesCommandSuggestions, key = { it.name }) { command ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .clickable {
-                            state.eventSink(MessageComposerEvent.InsertHermesCommand(command.name))
+            TextButton(
+                onClick = {
+                    coroutineScope.launch {
+                        when (val editorState = state.textEditorState) {
+                            is TextEditorState.Markdown -> editorState.state.insertText("/")
+                            is TextEditorState.Rich -> editorState.richTextEditorState.setMarkdown("/")
                         }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column {
-                        Text(text = "!${command.name}")
-                        Text(text = command.description, maxLines = 1)
+                        state.textEditorState.requestFocus()
+                        view.showKeyboard()
+                    }
+                },
+                enabled = state.textEditorState.isEmpty(),
+            ) {
+                Text(text = stringResource(R.string.screen_message_composer_commands))
+            }
+        }
+
+        if (state.hermesCommandSuggestions.isNotEmpty()) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 224.dp),
+            ) {
+                items(state.hermesCommandSuggestions, key = { it.name }) { command ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .clickable {
+                                state.eventSink(MessageComposerEvent.InsertHermesCommand(command.name))
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text(text = "!${command.name}")
+                            Text(text = command.description, maxLines = 1)
+                        }
                     }
                 }
             }
         }
+
+        TextComposer(
+            state = state.textEditorState,
+            voiceMessageState = voiceMessageState.voiceMessageState,
+            onRequestFocus = ::onRequestFocus,
+            onSendMessage = ::sendMessage,
+            composerMode = state.mode,
+            isInThreadTimeline = state.isInThreadTimeline,
+            showTextFormatting = state.showTextFormatting,
+            onResetComposerMode = ::onCloseSpecialMode,
+            onAddAttachment = ::onAddAttachment,
+            onDismissTextFormatting = ::onDismissTextFormatting,
+            onVoiceRecorderEvent = onVoiceRecorderEvent,
+            onVoicePlayerEvent = onVoicePlayerEvent,
+            onSendVoiceMessage = onSendVoiceMessage,
+            onDeleteVoiceMessage = onDeleteVoiceMessage,
+            onReceiveSuggestion = ::onSuggestionReceived,
+            resolveMentionDisplay = state.resolveMentionDisplay,
+            resolveAtRoomMentionDisplay = state.resolveAtRoomMentionDisplay,
+            onError = ::onError,
+            onTyping = ::onTyping,
+            onSelectRichContent = ::sendUri,
+            onAddEmoji = onToggleEmojiPicker,
+        )
+
+        AsyncActionView(
+            async = state.slashCommandAction,
+            onSuccess = {},
+            onErrorDismiss = { state.eventSink(MessageComposerEvent.ClearSlashError) },
+        )
     }
-
-    TextComposer(
-        modifier = modifier,
-        state = state.textEditorState,
-        voiceMessageState = voiceMessageState.voiceMessageState,
-        onRequestFocus = ::onRequestFocus,
-        onSendMessage = ::sendMessage,
-        composerMode = state.mode,
-        isInThreadTimeline = state.isInThreadTimeline,
-        showTextFormatting = state.showTextFormatting,
-        onResetComposerMode = ::onCloseSpecialMode,
-        onAddAttachment = ::onAddAttachment,
-        onDismissTextFormatting = ::onDismissTextFormatting,
-        onVoiceRecorderEvent = onVoiceRecorderEvent,
-        onVoicePlayerEvent = onVoicePlayerEvent,
-        onSendVoiceMessage = onSendVoiceMessage,
-        onDeleteVoiceMessage = onDeleteVoiceMessage,
-        onReceiveSuggestion = ::onSuggestionReceived,
-        resolveMentionDisplay = state.resolveMentionDisplay,
-        resolveAtRoomMentionDisplay = state.resolveAtRoomMentionDisplay,
-        onError = ::onError,
-        onTyping = ::onTyping,
-        onSelectRichContent = ::sendUri,
-        onAddEmoji = onToggleEmojiPicker,
-    )
-
-    AsyncActionView(
-        async = state.slashCommandAction,
-        onSuccess = {},
-        onErrorDismiss = { state.eventSink(MessageComposerEvent.ClearSlashError) },
-    )
 }
 
 /**

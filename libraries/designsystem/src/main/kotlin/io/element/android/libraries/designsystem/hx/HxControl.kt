@@ -53,7 +53,7 @@ object HxControl {
         val theme = if (isDark) "dark" else "light"
         val accent = accentHex(accentColorInt)
         val embedded = if (embed) "true" else "false"
-        return "window.__hqApplyTheme && window.__hqApplyTheme({\"theme\":\"$theme\",\"accent\":\"$accent\",\"embed\":$embedded})"
+        return """window.__hqApplyTheme && window.__hqApplyTheme({"theme":"$theme","accent":"$accent","embed":$embedded})"""
     }
 }
 

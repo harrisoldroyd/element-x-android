@@ -805,5 +805,6 @@ class RoomListPresenterTest {
         featureFlagService = featureFlagService,
         sessionStore = sessionStore,
         hxSettingsRepository = io.element.android.libraries.hxsettings.api.InMemoryHxSettingsRepository(),
+        dispatchers = testCoroutineDispatchers(),
     )
 }

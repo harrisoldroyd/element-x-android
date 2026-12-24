@@ -566,7 +566,7 @@ class RustMatrixClient(
             require(accessToken.isNotBlank()) { "No access token available" }
             val encodedUser = java.net.URLEncoder.encode(userId.value, Charsets.UTF_8.name()).replace("+", "%20")
             val encodedKey = java.net.URLEncoder.encode(key, Charsets.UTF_8.name()).replace("+", "%20")
-            val url = java.net.URL("${homeserverUrl.trimEnd('/')}/_matrix/client/v3/profile/$encodedUser/$encodedKey")
+            val url = java.net.URI("${homeserverUrl.trimEnd('/')}/_matrix/client/v3/profile/$encodedUser/$encodedKey").toURL()
             val connection = url.openConnection() as java.net.HttpURLConnection
             connection.requestMethod = "GET"
             connection.connectTimeout = 15_000

@@ -147,7 +147,7 @@ class InMemoryHxSettingsRepository(
         if (roomId.isBlank()) return
         val currentlyPinned = roomId in _pinnedRoomIds.value
         if (currentlyPinned == isPinned) return
-        val entries = mutableMapOf<String, HxPinEntry>().also { it.putAll(_pins.value.entries) }
+        val entries = mutableMapOf<String, HxPinEntry>().apply { putAll(_pins.value.entries) }
         entries[roomId] = HxPinEntry(present = isPinned, stamp = nextStamp())
         setPins(HxPins(entries))
         _pendingWrites.value = true

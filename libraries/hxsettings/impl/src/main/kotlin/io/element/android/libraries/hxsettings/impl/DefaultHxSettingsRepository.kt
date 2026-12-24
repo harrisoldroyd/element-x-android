@@ -94,7 +94,7 @@ internal class DefaultHxSettingsRepository(
     }
 
     override suspend fun setAccentColor(color: String?) {
-        val normalized = if (color == null) null else HxSettingsContract.normalizeColor(color) ?: return
+        val normalized = color?.let { HxSettingsContract.normalizeColor(it) ?: return }
         updateLocal { snapshot ->
             val stamp = issueStamp(snapshot, HxDocument.APPEARANCE, snapshot.appearance.maxCounter())
             snapshot.copy(
@@ -107,7 +107,7 @@ internal class DefaultHxSettingsRepository(
     }
 
     override suspend fun setSentBubbleColor(color: String?) {
-        val normalized = if (color == null) null else HxSettingsContract.normalizeColor(color) ?: return
+        val normalized = color?.let { HxSettingsContract.normalizeColor(it) ?: return }
         updateLocal { snapshot ->
             val stamp = issueStamp(snapshot, HxDocument.APPEARANCE, snapshot.appearance.maxCounter())
             snapshot.copy(
@@ -120,7 +120,7 @@ internal class DefaultHxSettingsRepository(
     }
 
     override suspend fun setReceivedBubbleColor(color: String?) {
-        val normalized = if (color == null) null else HxSettingsContract.normalizeColor(color) ?: return
+        val normalized = color?.let { HxSettingsContract.normalizeColor(it) ?: return }
         updateLocal { snapshot ->
             val stamp = issueStamp(snapshot, HxDocument.APPEARANCE, snapshot.appearance.maxCounter())
             snapshot.copy(
@@ -247,7 +247,7 @@ internal class DefaultHxSettingsRepository(
             )
         } else {
             snapshot.copy(legacyImported = true)
-        }.let(::resolveLegacyPinsIfReady)
+        }.run(::resolveLegacyPinsIfReady)
         // The account copy must be durable before the global claim is marked copied or legacy keys are deleted.
         if (!store.write(newSnapshot)) {
             Timber.e("Failed to persist legacy HX import for %s; retaining legacy preferences", sessionUserId)
@@ -510,7 +510,7 @@ internal class DefaultHxSettingsRepository(
     }
 
     private fun displayAgentOverrides(snapshot: HxLocalSnapshot): Map<String, Boolean?> {
-        val result = (snapshot.legacyAgentOverrides ?: emptyMap()).toMutableMap()
+        val result = snapshot.legacyAgentOverrides.orEmpty().toMutableMap()
         snapshot.agentOverrides.entries.forEach { (roomId, entry) ->
             val value = entry.value
             if (value == null) result.remove(roomId) else result[roomId] = value

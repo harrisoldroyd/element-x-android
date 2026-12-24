@@ -33,7 +33,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import timber.log.Timber
 
 internal enum class HxDocument(val keyName: String) {
@@ -79,15 +78,15 @@ internal class SharedPreferencesHxLocalStore(
     override fun read(): HxLocalSnapshot {
         val appearance = when (val result = parseHxAppearance(prefs.getString(KEY_APPEARANCE, null))) {
             is HxParseResult.Valid -> result.document
-            else -> HxAppearance()
+            HxParseResult.Absent, is HxParseResult.Malformed, is HxParseResult.UnsupportedSchema -> HxAppearance()
         }
         val pins = when (val result = parseHxPins(prefs.getString(KEY_PINS, null))) {
             is HxParseResult.Valid -> result.document
-            else -> HxPins()
+            HxParseResult.Absent, is HxParseResult.Malformed, is HxParseResult.UnsupportedSchema -> HxPins()
         }
         val agentOverrides = when (val result = parseHxAgentOverrides(prefs.getString(KEY_AGENTS, null))) {
             is HxParseResult.Valid -> result.document
-            else -> HxAgentOverrides()
+            HxParseResult.Absent, is HxParseResult.Malformed, is HxParseResult.UnsupportedSchema -> HxAgentOverrides()
         }
         val clocks = HxDocument.values().associateWith { doc ->
             prefs.getLong(clockKey(doc), 0L)
@@ -209,9 +208,11 @@ internal class SharedPreferencesHxLocalStore(
 
     private fun decodeStringList(raw: String?): List<String>? {
         if (raw == null) return null
-        return runCatching {
+        return try {
             (Json.parseToJsonElement(raw) as JsonArray).mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
-        }.getOrNull()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun encodeBooleanMap(values: Map<String, Boolean>): String = buildJsonObject {
@@ -220,14 +221,16 @@ internal class SharedPreferencesHxLocalStore(
 
     private fun decodeBooleanMap(raw: String?): Map<String, Boolean>? {
         if (raw == null) return null
-        return runCatching {
+        return try {
             (Json.parseToJsonElement(raw) as JsonObject).mapNotNull { (key, element) ->
                 val primitive = element as? JsonPrimitive ?: return@mapNotNull null
                 if (primitive.isString) return@mapNotNull null
                 val value = primitive.booleanOrNull ?: return@mapNotNull null
                 key to value
             }.toMap()
-        }.getOrNull()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private companion object {

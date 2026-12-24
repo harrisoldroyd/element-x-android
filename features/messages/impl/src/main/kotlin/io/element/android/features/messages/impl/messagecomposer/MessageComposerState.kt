@@ -17,7 +17,6 @@ import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.wysiwyg.display.TextDisplay
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 
 @Stable
 data class MessageComposerState(
@@ -33,7 +32,7 @@ data class MessageComposerState(
     val resolveMentionDisplay: (String, String) -> TextDisplay,
     val resolveAtRoomMentionDisplay: () -> TextDisplay,
     val slashCommandAction: AsyncAction<Unit>,
-    val hermesCommandSuggestions: ImmutableList<HermesCommand> = persistentListOf(),
+    val hermesCommandSuggestions: ImmutableList<HermesCommand>,
     val eventSink: (MessageComposerEvent) -> Unit,
 )
 

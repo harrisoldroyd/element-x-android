@@ -20,6 +20,7 @@ import io.element.android.features.call.api.CurrentCallService
 import io.element.android.features.enterprise.api.SessionEnterpriseService
 import io.element.android.features.roomcall.api.RoomCallState
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.designsystem.hx.HX_AGENT_USER_IDS
 import io.element.android.libraries.designsystem.hx.HxAgents
 import io.element.android.libraries.designsystem.hx.effectiveHxAgentRoomIds
@@ -75,7 +76,7 @@ class RoomCallStatePresenter(
             hxAgentRoomIds,
             manualOverride,
         ) {
-            value = runCatching {
+            value = runCatchingExceptions {
                 if (manualOverride == true) {
                     true
                 } else if (manualOverride == false) {
@@ -83,7 +84,7 @@ class RoomCallStatePresenter(
                 } else if (HxAgents.isAgentRoom(roomId)) {
                     true
                 } else {
-                    val memberIds = runCatching { room.getMembers(limit = 3) }
+                    val memberIds = runCatchingExceptions { room.getMembers(limit = 3) }
                         .getOrNull()
                         ?.getOrNull()
                         ?.map { it.userId.value }
