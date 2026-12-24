@@ -53,9 +53,10 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 
+@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<HxSettingsRepositoryFactory>())
-class DefaultHxSettingsRepositoryFactory @Inject constructor(
+class DefaultHxSettingsRepositoryFactory(
     @ApplicationContext private val context: Context,
     private val dispatchers: CoroutineDispatchers,
 ) : HxSettingsRepositoryFactory {
@@ -72,9 +73,10 @@ class DefaultHxSettingsRepositoryFactory @Inject constructor(
     }
 }
 
+@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<HxActiveSettings>())
-class DefaultHxActiveSettings @Inject constructor(
+class DefaultHxActiveSettings(
     sessionStore: SessionStore,
     private val repositoryFactory: HxSettingsRepositoryFactory,
     dispatchers: CoroutineDispatchers,
@@ -103,9 +105,10 @@ class DefaultHxActiveSettings @Inject constructor(
     }
 }
 
+@Inject
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<HxSettingsSyncManager>())
-class DefaultHxSettingsSyncManager @Inject constructor(
+class DefaultHxSettingsSyncManager(
     private val repositoryFactory: HxSettingsRepositoryFactory,
     private val sessionStore: SessionStore,
     private val networkMonitor: NetworkMonitor,
