@@ -12,6 +12,8 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.ThreadId
 
 sealed interface CreateTimelineParams {
+    /** Creates a live timeline that includes custom events normally hidden by display filters. */
+    data object AllEvents : CreateTimelineParams
     data class Focused(val focusedEventId: EventId) : CreateTimelineParams
     data object MediaOnly : CreateTimelineParams
     data class MediaOnlyFocused(val focusedEventId: EventId) : CreateTimelineParams

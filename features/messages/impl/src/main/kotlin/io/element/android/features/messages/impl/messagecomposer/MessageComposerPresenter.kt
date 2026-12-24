@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -38,6 +39,9 @@ import io.element.android.features.messages.impl.MessagesNavigator
 import io.element.android.features.messages.impl.attachments.Attachment
 import io.element.android.features.messages.impl.attachments.preview.error.sendAttachmentError
 import io.element.android.features.messages.impl.draft.ComposerDraftService
+import io.element.android.features.messages.impl.messagecomposer.hermes.HERMES_CATALOG_REQUEST_EVENT
+import io.element.android.features.messages.impl.messagecomposer.hermes.HermesCommand
+import io.element.android.features.messages.impl.messagecomposer.hermes.HermesCommandCatalog
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
@@ -59,12 +63,14 @@ import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.permalink.MentionLinkBuilder
 import io.element.android.libraries.matrix.api.permalink.PermalinkParser
+import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraft
 import io.element.android.libraries.matrix.api.room.draft.ComposerDraftType
 import io.element.android.libraries.matrix.api.room.getDirectRoomMember
 import io.element.android.libraries.matrix.api.room.powerlevels.use
+import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import io.element.android.libraries.matrix.api.timeline.TimelineException
 import io.element.android.libraries.matrix.api.timeline.item.event.mediaSources
 import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTransactionId
@@ -101,7 +107,9 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -110,10 +118,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
 import io.element.android.libraries.core.mimetype.MimeTypes.Any as AnyMimeTypes
@@ -269,6 +280,150 @@ class MessageComposerPresenter(
         )
 
         val slashCommandAction = remember { mutableStateOf<AsyncAction<Unit>>(AsyncAction.Uninitialized) }
+        val hermesCommandCatalog = remember(room.sessionId, room.roomId) { mutableStateOf<List<HermesCommand>?>(null) }
+        val hermesCommandQuery = remember(room.sessionId, room.roomId) { mutableStateOf<String?>(null) }
+        val hermesDismissedMessage = remember(room.sessionId, room.roomId) { mutableStateOf<String?>(null) }
+        val hermesRequestAttempted = remember(room.sessionId, room.roomId) { mutableStateOf(false) }
+        val hermesRequestJob = remember(room.sessionId, room.roomId) { mutableStateOf<Job?>(null) }
+        val hermesRequestGeneration = remember(room.sessionId, room.roomId) { mutableStateOf(0) }
+        val hermesQueryRevision = remember(room.sessionId, room.roomId) { mutableStateOf(0) }
+        val hermesFailedRevision = remember(room.sessionId, room.roomId) { mutableStateOf<Int?>(null) }
+
+        DisposableEffect(room.sessionId, room.roomId) {
+            onDispose {
+                hermesRequestJob.value?.cancel()
+            }
+        }
+
+        LaunchedEffect(
+            room.sessionId,
+            room.roomId,
+            roomInfo.isDirect,
+            roomInfo.isDm,
+            roomInfo.isEncrypted,
+            roomInfo.activeMembersCount,
+            isInThread,
+            markdownTextEditorState,
+            richTextEditorState,
+            showTextFormatting,
+        ) {
+            val directMember = room.getDirectRoomMember()
+            val isTrustedHermesRoom = HermesCommandCatalog.isEligibleRoom(
+                isInThread = isInThread,
+                isDirect = roomInfo.isDirect,
+                isDm = roomInfo.isDm,
+                isEncrypted = roomInfo.isEncrypted,
+                activeMembersCount = roomInfo.activeMembersCount,
+                directMemberId = directMember?.userId?.value,
+            )
+            if (!isTrustedHermesRoom) {
+                hermesCommandQuery.value = null
+                hermesCommandCatalog.value = null
+                hermesDismissedMessage.value = null
+                hermesRequestAttempted.value = false
+                hermesFailedRevision.value = null
+                hermesRequestGeneration.value += 1
+                hermesRequestJob.value?.cancel()
+                hermesRequestJob.value = null
+                return@LaunchedEffect
+            }
+
+            val expectedHermesSender = directMember?.userId?.value ?: return@LaunchedEffect
+            var lastMessage: String? = null
+            snapshotFlow {
+                val message = if (showTextFormatting) {
+                    richTextEditorState.messageMarkdown
+                } else {
+                    markdownTextEditorState.text.value().toString()
+                }
+                message to hermesRequestAttempted.value
+            }.collect { (message, _) ->
+                if (message != lastMessage) {
+                    lastMessage = message
+                    hermesQueryRevision.value += 1
+                }
+                val dismissedMessage = hermesDismissedMessage.value
+                val query = HermesCommandCatalog.query(message, dismissedMessage)
+                if (dismissedMessage != null && dismissedMessage != message) {
+                    hermesDismissedMessage.value = null
+                }
+                hermesCommandQuery.value = query
+                if (query == null || hermesCommandCatalog.value != null) return@collect
+                if (hermesFailedRevision.value == hermesQueryRevision.value) return@collect
+                hermesFailedRevision.value = null
+                if (hermesRequestAttempted.value) return@collect
+
+                hermesRequestAttempted.value = true
+                val requestId = HermesCommandCatalog.newRequestId()
+                val generation = hermesRequestGeneration.value + 1
+                hermesRequestGeneration.value = generation
+                val startedRevision = hermesQueryRevision.value
+                val requestJob = localCoroutineScope.launch(start = CoroutineStart.LAZY) {
+                    try {
+                        val catalogTimeline = room.createTimeline(CreateTimelineParams.AllEvents).getOrElse {
+                            Timber.w(it, "Failed to open Hermes catalog timeline")
+                            return@launch
+                        }
+                        try {
+                            val sendResult = room.sendRawRoomEvent(
+                                eventType = HERMES_CATALOG_REQUEST_EVENT,
+                                contentJson = HermesCommandCatalog.requestContent(requestId),
+                            )
+                            if (sendResult.isFailure) {
+                                Timber.w(sendResult.exceptionOrNull(), "Failed to request Hermes command catalog")
+                                return@launch
+                            }
+
+                            val commands = withTimeoutOrNull(20.seconds) {
+                                catalogTimeline.timelineItems
+                                    .mapNotNull { items ->
+                                        items.firstNotNullOfOrNull { item ->
+                                            val event = (item as? MatrixTimelineItem.Event)?.event ?: return@firstNotNullOfOrNull null
+                                            if (!event.isRemote || event.messageShieldProvider(strict = true) != null) {
+                                                return@firstNotNullOfOrNull null
+                                            }
+                                            // The Rust SDK's TimelineEvent::raw is replaced by the decrypted event
+                                            // before its original JSON is attached to a timeline item.
+                                            val originalJson = event.timelineItemDebugInfoProvider().originalJson
+                                                ?: return@firstNotNullOfOrNull null
+                                            HermesCommandCatalog.parseResponse(
+                                                originalEventJson = originalJson,
+                                                eventSender = event.sender.value,
+                                                expectedSender = expectedHermesSender,
+                                                expectedRequestId = requestId,
+                                                expectedRequester = room.sessionId.value,
+                                            )
+                                        }
+                                    }
+                                    .first()
+                            }
+                            if (commands != null) hermesCommandCatalog.value = commands
+                        } finally {
+                            catalogTimeline.close()
+                        }
+                    } finally {
+                        if (HermesCommandCatalog.isCurrentRequest(generation, hermesRequestGeneration.value)) {
+                            hermesRequestJob.value = null
+                            if (hermesCommandCatalog.value == null) {
+                                val currentRevision = hermesQueryRevision.value
+                                val queryChangedWhilePending = HermesCommandCatalog.shouldRetryRequest(
+                                    startedRevision = startedRevision,
+                                    currentRevision = currentRevision,
+                                )
+                                hermesFailedRevision.value = if (queryChangedWhilePending) {
+                                    null
+                                } else {
+                                    currentRevision
+                                }
+                                hermesRequestAttempted.value = false
+                            }
+                        }
+                    }
+                }
+                hermesRequestJob.value = requestJob
+                requestJob.start()
+            }
+        }
 
         LaunchedEffect(Unit) {
             val draft = draftService.loadDraft(
@@ -392,6 +547,19 @@ class MessageComposerPresenter(
                 is MessageComposerEvent.SuggestionReceived -> {
                     suggestionSearchTrigger.value = event.suggestion
                 }
+                is MessageComposerEvent.InsertHermesCommand -> {
+                    localCoroutineScope.launch {
+                        val command = "!${event.commandName}"
+                        hermesDismissedMessage.value = command
+                        hermesCommandQuery.value = null
+                        if (showTextFormatting) {
+                            richTextEditorState.setMarkdown(command)
+                        } else {
+                            markdownTextEditorState.text.update(command, true)
+                            markdownTextEditorState.selection = IntRange(command.length, command.length)
+                        }
+                    }
+                }
                 is MessageComposerEvent.InsertSuggestion -> {
                     localCoroutineScope.launch {
                         if (showTextFormatting) {
@@ -463,6 +631,10 @@ class MessageComposerPresenter(
             resolveMentionDisplay = resolveMentionDisplay,
             resolveAtRoomMentionDisplay = resolveAtRoomMentionDisplay,
             slashCommandAction = slashCommandAction.value,
+            hermesCommandSuggestions = hermesCommandCatalog.value
+                ?.let { HermesCommandCatalog.suggestions(it, hermesCommandQuery.value) }
+                .orEmpty()
+                .toImmutableList(),
             eventSink = ::handleEvent,
         )
     }

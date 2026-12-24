@@ -327,7 +327,9 @@ fun MessagesView(
                                 sharedHistoryIcon = state.topBarSharedHistoryIcon,
                                 dmUserStatus = state.dmUserStatus,
                                 isAgent = state.roomId.value in hxAgentRoomIds,
-                                isWorking = state.roomId.value in hxAgentRoomIds && state.timelineState.timelineRoomInfo.typingNotificationState.typingMembers.isNotEmpty(),
+                                isWorking =
+                                    state.roomId.value in hxAgentRoomIds &&
+                                        state.timelineState.timelineRoomInfo.typingNotificationState.typingMembers.isNotEmpty(),
                                 onBackClick = { hidingKeyboard { onBackClick() } },
                                 onRoomDetailsClick = { hidingKeyboard { onRoomDetailsClick() } },
                                 menuActions = {

@@ -204,6 +204,22 @@ class MessageComposerPresenterTest : RobolectricTest() {
     }
 
     @Test
+    fun `present - selecting a Hermes command only changes composer text`() = runTest {
+        val mentionLinkBuilder = FakeMentionLinkBuilder()
+        val presenter = createPresenter(
+            isRichTextEditorEnabled = false,
+            mentionLinkBuilder = mentionLinkBuilder,
+        )
+        presenter.test {
+            val state = awaitFirstItem()
+            state.eventSink(MessageComposerEvent.InsertHermesCommand("3-statement-model"))
+            advanceUntilIdle()
+
+            assertThat(state.textEditorState.messageMarkdown(mentionLinkBuilder)).isEqualTo("!3-statement-model")
+        }
+    }
+
+    @Test
     fun `present - change mode to edit`() = runTest {
         val loadDraftLambda = lambdaRecorder { _: RoomId, _: ThreadId?, _: Boolean ->
             ComposerDraft(A_MESSAGE, A_MESSAGE, ComposerDraftType.NewMessage)

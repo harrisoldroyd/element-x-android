@@ -62,6 +62,7 @@ class FakeJoinedRoom(
     private val roomNotificationSettingsService: FakeNotificationSettingsService = FakeNotificationSettingsService(),
     private var createTimelineResult: (CreateTimelineParams) -> Result<Timeline> = { lambdaError() },
     private val editMessageLambda: (EventId, String, String?, List<IntentionalMention>) -> Result<Unit> = { _, _, _, _ -> lambdaError() },
+    private val sendRawRoomEventResult: (String, String) -> Result<Unit> = { _, _ -> lambdaError() },
     private val progressCallbackValues: List<Pair<Long, Long>> = emptyList(),
     private val generateWidgetWebViewUrlResult: (MatrixWidgetSettings, String, String?, String?) -> Result<String> = { _, _, _, _ -> lambdaError() },
     private val getWidgetDriverResult: (MatrixWidgetSettings) -> Result<MatrixWidgetDriver> = { lambdaError() },
@@ -115,6 +116,10 @@ class FakeJoinedRoom(
         intentionalMentions: List<IntentionalMention>
     ): Result<Unit> = simulateLongTask {
         editMessageLambda(eventId, body, htmlBody, intentionalMentions)
+    }
+
+    override suspend fun sendRawRoomEvent(eventType: String, contentJson: String): Result<Unit> = simulateLongTask {
+        sendRawRoomEventResult(eventType, contentJson)
     }
 
     override suspend fun typingNotice(isTyping: Boolean): Result<Unit> = simulateLongTask {

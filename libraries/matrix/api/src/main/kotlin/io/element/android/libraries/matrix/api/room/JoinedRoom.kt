@@ -84,6 +84,11 @@ interface JoinedRoom : BaseRoom {
     suspend fun editMessage(eventId: EventId, body: String, htmlBody: String?, intentionalMentions: List<IntentionalMention>): Result<Unit>
 
     /**
+     * Sends a custom message-like room event. The Rust SDK encrypts the event when the room is encrypted.
+     */
+    suspend fun sendRawRoomEvent(eventType: String, contentJson: String): Result<Unit>
+
+    /**
      * Send a typing notification.
      * @param isTyping True if the user is typing, false otherwise.
      */
