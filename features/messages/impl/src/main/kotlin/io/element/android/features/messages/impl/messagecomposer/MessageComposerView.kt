@@ -67,6 +67,7 @@ import kotlin.time.Duration.Companion.seconds
  */
 private val KeyboardShowTimeout = 1.seconds
 
+@Suppress("ModifierNotUsedAtRoot") // The modifier belongs to TextComposer, not the surrounding column content.
 @Composable
 internal fun MessageComposerView(
     state: MessageComposerState,
@@ -133,7 +134,7 @@ internal fun MessageComposerView(
         voiceMessageState.eventSink(VoiceMessageComposerEvent.PlayerEvent(event))
     }
 
-    Column(modifier = modifier) {
+    Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
@@ -203,6 +204,7 @@ internal fun MessageComposerView(
             onTyping = ::onTyping,
             onSelectRichContent = ::sendUri,
             onAddEmoji = onToggleEmojiPicker,
+            modifier = modifier,
         )
 
         AsyncActionView(
