@@ -1,4 +1,4 @@
-package: name='io.element.android.x.hx' versionCode='202612150' versionName='26.12.15-hx' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+package: name='io.element.android.x.hx' versionCode='202612160' versionName='26.12.16-hx' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
 sdkVersion:'24'
 targetSdkVersion:'37'
 uses-permission: name='android.permission.POST_NOTIFICATIONS'
